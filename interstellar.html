@@ -1,0 +1,104 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Интерстеллар</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" type="image/png" href="images/logo.jpg">
+
+</head>
+<body>
+
+    <!-- ШАПКА САЙТА (HEADER) -->
+    <header class="header">
+        <div class="container header-container">
+            <!-- Логотип -->
+            <a href="index.html" class="logotype">
+                <img src="images\logo.jpg" alt="Логотип">
+                <div class="logo">ABSOLUTE CINEMA</div>
+
+            </a>
+            <!-- Навигация (NAV) -->
+            <nav class="nav">
+                <a href="index.html">Главная</a>
+                <a href="catalog.html">Каталог</a>
+                <a href="favorites.html">Мои списки</a>
+                 
+            </nav>
+
+            <!-- Блок поиска и входа -->
+            <div class="header-actions">
+                 
+                 <a href="login.html" class="btn-login">Войти</a>
+                <a href="register.html" class="btn-register">Регистрация</a>
+            </div>
+        </div>
+    </header>
+
+    <!-- ОСНОВНОЙ КОНТЕНТ (MAIN) -->
+    <main class="main-content container">
+        <div class="movie-detail">
+            <div class="movie-poster">
+                <img src="images/poster2.jpg" alt="Интерстеллар">
+            </div>
+            <div class="movie-info">
+                <h1>Интерстеллар</h1>
+                <p class="meta">2014 • фантастика, приключения</p>
+                <p class="rating-big">★ 8.2 <span>(123 456 оценок)</span></p>
+                <div class="actions">
+                    <button class="btn-add">Добавить в список</button>
+                    <button class="btn-rate">Оценить</button>
+                </div>
+                <p class="description">
+                    Эпический научно-фантастический фильм 2014 года, девятый полнометражный фильм режиссёра Кристофера Нолана, который написал сценарий в соавторстве со своим братом Джонатаном.
+                </p>
+                <table class="details-table">
+                    <tr><td>Режиссер</td><td>Кристофер Нолан</td></tr>
+                    <tr><td>В ролях</td><td>Мэттью Макконахи, Энн Хэтэуэй, Джессика Честейн, Билл Ирвин</td></tr>
+                    <tr><td>Страна</td><td>США</td></tr>
+                    <tr><td>Продолжительность</td><td>169 мин.</td></tr>
+                </table>
+            </div>
+        </div>
+
+        <section class="similar-movies">
+            <h2>Похожие фильмы</h2>
+            <div class="movie-grid">
+                <article class="movie-card">
+                    <img src="images/poster1.jpg" alt="Дюна">
+                    <h3>Дюна</h3>
+                    <p class="rating">★ 8.6</p>
+                </article>
+            </div>
+        </section>
+    </main>
+    <!-- ПОДВАЛ САЙТА (FOOTER) -->
+    <footer class="footer">
+        <div class="container footer-container">
+
+            <!-- Логотип -->
+            <div class="footer-col footer-logo">
+                <div class="footer-brand">ABSOLUTE CINEMA</div>
+                <p class="footer-tagline">Кино, которое стоит смотреть</p>
+            </div>
+
+            <!-- Контакты -->
+            <div class="footer-col footer-contacts">
+                <h4>Контакты</h4>
+                <p>Email: <a href="mailto:info@absolute-cinema.ru">info@absolute-cinema.ru</a></p>
+                <p>Телефон: <a href="tel:+79991234567">+7 (999) 123-45-67</a></p>
+                <p>Адрес: г. Донецк, ул. Артема, д. 1</p>
+            </div>
+
+            <!-- Копирайт -->
+            <div class="footer-col footer-copy">
+                <p>&copy; 2026 ABSOLUTE CINEMA</p>
+                <p>Все права защищены</p>
+            </div>
+
+        </div>
+    </footer>
+
+</body>
+</html>

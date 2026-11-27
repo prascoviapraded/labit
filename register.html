@@ -1,0 +1,113 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Регистрация</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" type="image/png" href="images/logo.jpg">
+
+</head>
+<body>
+
+    <!-- ШАПКА САЙТА (HEADER) -->
+    <header class="header">
+        <div class="container header-container">
+            <!-- Логотип -->
+            <a href="index.html" class="logotype">
+                <img src="images\logo.jpg" alt="Логотип">
+                <div class="logo">ABSOLUTE CINEMA</div>
+
+            </a>
+            <!-- Навигация (NAV) -->
+            <nav class="nav">
+                <a href="index.html">Главная</a>
+                <a href="catalog.html">Каталог</a>
+                <a href="favorites.html">Мои списки</a>
+
+            </nav>
+
+            <!-- Блок поиска и входа -->
+            <div class="header-actions" id="header-actions">
+                <!-- Сюда JS будет вставлять либо кнопки входа, либо имя пользователя -->
+            </div>
+        </div>
+    </header>
+
+    <!-- ОСНОВНОЙ КОНТЕНТ (MAIN) -->
+    <main class="main-content">
+        <div class="auth-container">
+
+            <div class="auth-box">
+                <h1 class="auth-title">Регистрация</h1>
+                <p class="auth-subtitle">Создайте аккаунт, чтобы сохранять фильмы</p>
+
+                <form class="auth-form" id="register-form" novalidate>
+
+                    <label for="reg-name">Имя</label>
+                    <input type="text" id="reg-name" placeholder="Ваше имя">
+                    <span class="error-message" id="error-reg-name"></span>
+
+                    <label for="reg-email">Email</label>
+                    <input type="email" id="reg-email" placeholder="name@example.com">
+                    <span class="error-message" id="error-reg-email"></span>
+
+                    <label for="reg-password">Пароль</label>
+                    <div class="password-wrap">
+                        <input type="password" id="reg-password" placeholder="Придумайте пароль">
+                        <button type="button" class="toggle-password">👁</button>
+                    </div>
+                    <span class="error-message" id="error-reg-password"></span>
+
+                    <label for="reg-password2">Повторите пароль</label>
+                    <div class="password-wrap">
+                        <input type="password" id="reg-password2" placeholder="Повторите пароль">
+                        
+<button type="button" class="toggle-password">👁</button>
+                    </div>
+                    <span class="error-message" id="error-reg-password2"></span>
+
+                    <button type="submit" class="btn-submit">Зарегистрироваться</button>
+
+                    <div class="success-message" id="register-success"></div>
+
+                    <p class="auth-switch">
+                        Уже есть аккаунт? <a href="login.html">Войти</a>
+                    </p>
+
+                </form>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- ПОДВАЛ САЙТА (FOOTER) -->
+    <footer class="footer">
+        <div class="container footer-container">
+
+            <!-- Логотип -->
+            <div class="footer-col footer-logo">
+                <div class="footer-brand">ABSOLUTE CINEMA</div>
+                <p class="footer-tagline">Кино, которое стоит смотреть</p>
+            </div>
+
+            <!-- Контакты -->
+            <div class="footer-col footer-contacts">
+                <h4>Контакты</h4>
+                <p>Email: <a href="mailto:info@absolute-cinema.ru">info@absolute-cinema.ru</a></p>
+                <p>Телефон: <a href="tel:+79991234567">+7 (999) 123-45-67</a></p>
+                <p>Адрес: г. Донецк, ул. Артема, д. 1</p>
+            </div>
+
+            <!-- Копирайт -->
+            <div class="footer-col footer-copy">
+                <p>&copy; 2026 ABSOLUTE CINEMA</p>
+                <p>Все права защищены</p>
+            </div>
+
+        </div>
+    </footer>
+        <script src="api.js"></script>
+</body>
+  
+</html>

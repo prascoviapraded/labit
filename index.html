@@ -1,0 +1,160 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ABSOLUTE CINEMA - Главная</title>
+    <script src="https://api-maps.yandex.ru/2.1/?apikey=22ab965d-6634-4261-8c61-6e4ae7ab25ae&lang=ru_RU" type="text/javascript"></script>
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" type="image/png" href="images/logo.jpg">
+</head>
+<script>
+    ymaps.ready(init);
+    function init() {
+        var myMap = new ymaps.Map("map", {
+            center: [48.006472, 37.804740], // координаты Донецка
+            zoom: 15
+        });
+
+        // Добавляем метку
+        var myPlacemark = new ymaps.Placemark([48.006472, 37.804740], {
+            hintContent: 'ABSOLUTE CINEMA',
+            balloonContent: 'г. Донецк, ул. Артема, д. 1'
+        });
+
+        myMap.geoObjects.add(myPlacemark);
+    }
+</script>
+<body>
+
+    <!-- ШАПКА САЙТА (HEADER) -->
+    <header class="header">
+        <div class="container header-container">
+
+            <!-- Логотип -->
+            <a href="index.html" class="logotype">
+                <img src="images/logo.jpg" alt="Логотип">
+                <div class="logo">ABSOLUTE CINEMA</div>
+            </a>
+
+            <!-- Навигация (NAV) -->
+            <nav class="nav">
+                <a href="index.html">Главная</a>
+                <a href="catalog.html">Каталог</a>
+                <a href="favorites.html">Мои списки</a>
+            </nav>
+
+            <!-- Блок поиска и входа -->
+            <div class="header-actions" id="header-actions">
+                <!-- Сюда JS будет вставлять либо кнопки входа, либо имя пользователя -->
+            </div>
+        </div>
+    </header>
+
+    <!-- ОСНОВНОЙ КОНТЕНТ (MAIN) -->
+    <main class="main-content">
+        <!-- Секция приветствия -->
+        <section class="hero-section container">
+            <h1>Открой для себя новые фильмы</h1>
+
+            <form class="hero-search-form" action="catalog.html" method="get">
+                <input type="text" placeholder="Поиск фильмов, сериалов..." class="hero-search" name="search">
+                <button type="submit" class="hero-search-btn">Найти</button>
+            </form>
+        </section>
+
+        <!-- Секция популярных фильмов -->
+        <section class="popular-section container">
+            <div class="section-header">
+                <h2>Популярные фильмы</h2>
+                <a href="catalog.html" class="see-all">Смотреть все &rarr;</a>
+            </div>
+
+            <!-- Сетка карточек -->
+            <div class="movie-grid">
+
+                <article class="movie-card">
+                    <a href="movie.html?id=1">
+                        <img src="images/poster1.jpg" alt="Постер фильма Дюна: Часть вторая">
+                        <h3>Дюна: Часть вторая</h3>
+                        <p class="year">2024</p>
+                        <p class="rating">★ 8.2</p>
+                    </a>
+                </article>
+
+                <article class="movie-card">
+                    <a href="movie.html?id=2">
+                        <img src="images/poster2.jpg" alt="Постер фильма Интерстеллар">
+                        <h3>Интерстеллар</h3>
+                        <p class="year">2014</p>
+                        <p class="rating">★ 8.6</p>
+                    </a>
+                </article>
+
+                <article class="movie-card">
+                    <a href="movie.html?id=3">
+                        <img src="images/poster3.jpg" alt="Постер фильма Начало">
+                        <h3>Начало</h3>
+                        <p class="year">2010</p>
+                        <p class="rating">★ 8.8</p>
+                    </a>
+                </article>
+
+                <article class="movie-card">
+                    <a href="movie.html?id=4">
+                        <img src="images/poster4.jpg" alt="Постер фильма Большой куш">
+                        <h3>Большой куш</h3>
+                        <p class="year">2000</p>
+                        <p class="rating">★ 8.8</p>
+                    </a>
+                </article>
+
+                <article class="movie-card">
+                    <a href="movie.html?id=5">
+                        <img src="images/poster5.jpg" alt="Постер фильма Гарри Поттер и философский камень">
+                        <h3>Гарри Поттер и философский камень</h3>
+                        <p class="year">2001</p>
+                        <p class="rating">★ 7.9</p>
+                    </a>
+                </article>
+            </div>
+        </section>
+    </main>
+
+    <!-- БЛОК С КАРТОЙ -->
+    <section class="map-section">
+        <div class="container">
+            <h2>Мы на карте</h2>
+            <div id="map" class="yandex-map"></div>
+        </div>
+    </section>
+
+    <!-- ПОДВАЛ САЙТА (FOOTER) -->
+    <footer class="footer">
+        <div class="container footer-container">
+
+            <!-- Логотип -->
+            <div class="footer-col footer-logo">
+                <div class="footer-brand">ABSOLUTE CINEMA</div>
+                <p class="footer-tagline">Кино, которое стоит смотреть</p>
+            </div>
+
+            <!-- Контакты -->
+            <div class="footer-col footer-contacts">
+                <h4>Контакты</h4>
+                <p>Email: <a href="mailto:info@absolute-cinema.ru">info@absolute-cinema.ru</a></p>
+                <p>Телефон: <a href="tel:+79991234567">+7 (999) 123-45-67</a></p>
+                <p>Адрес: г. Донецк, ул. Артема, д. 1</p>
+            </div>
+
+            <!-- Копирайт -->
+            <div class="footer-col footer-copy">
+                <p>&copy; 2026 ABSOLUTE CINEMA</p>
+                <p>Все права защищены</p>
+            </div>
+
+        </div>
+    </footer>
+    <script src="api.js"></script>
+</body>
+</html>

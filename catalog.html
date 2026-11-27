@@ -1,0 +1,121 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Каталог</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" type="image/png" href="images/logo.jpg">
+</head>
+<body>
+
+    <!-- ШАПКА САЙТА (HEADER) -->
+    <header class="header">
+        <div class="container header-container">
+            <!-- Логотип -->
+            <a href="index.html" class="logotype">
+                <img src="images/logo.jpg" alt="Логотип">
+                <div class="logo">ABSOLUTE CINEMA</div>
+            </a>
+
+            <!-- Навигация (NAV) -->
+            <nav class="nav">
+                <a href="index.html">Главная</a>
+                <a href="catalog.html">Каталог</a>
+                <a href="favorites.html">Мои списки</a>
+            </nav>
+
+            <!-- Блок поиска и входа -->
+            <div class="header-actions" id="header-actions">
+                <!-- Сюда JS будет вставлять либо кнопки входа, либо имя пользователя -->
+            </div>
+        </div>
+    </header>
+
+    <!-- ОСНОВНОЙ КОНТЕНТ (MAIN) -->
+    <main class="main-content container">
+        <h1>Каталог фильмов</h1>
+
+        <div class="catalog-toolbar">
+            <div class="catalog-search">
+                <input type="text" placeholder="Поиск фильмов в каталоге..." class="catalog-search-input" id="search-input">
+                <button class="catalog-search-btn" id="search-btn">Поиск</button>
+            </div>
+
+            <select class="sort-select" id="sort-select">
+                <option value="default">По умолчанию</option>
+                <option value="rating-desc">Рейтинг: высокий → низкий</option>
+                <option value="rating-asc">Рейтинг: низкий → высокий</option>
+                <option value="year-desc">Год: новые → старые</option>
+                <option value="year-asc">Год: старые → новые</option>
+            </select>
+        </div>
+
+        <div class="catalog-layout">
+            <!-- ФИЛЬТРЫ (САЙДБАР) -->
+            <aside class="filters">
+                <h3>Жанры</h3>
+                <ul class="filter-list">
+                    <li><label class="checkbox-label"><input type="checkbox" value="drama" class="genre-filter"><span>Драма</span></label></li>
+                    <li><label class="checkbox-label"><input type="checkbox" value="comedy" class="genre-filter"><span>Комедия</span></label></li>
+                    <li><label class="checkbox-label"><input type="checkbox" value="fantasy" class="genre-filter"><span>Фантастика</span></label></li>
+                    <li><label class="checkbox-label"><input type="checkbox" value="thriller" class="genre-filter"><span>Триллер</span></label></li>
+                    <li><label class="checkbox-label"><input type="checkbox" value="cartoon" class="genre-filter"><span>Мультфильм</span></label></li>
+                </ul>
+
+                <h3>Год</h3>
+                <div class="filter-row">
+                    <input type="text" placeholder="От" class="filter-input" id="year-from">
+                    <input type="text" placeholder="До" class="filter-input" id="year-to">
+                </div>
+
+                <h3>Рейтинг</h3>
+                <div class="filter-row">
+                    <input type="text" placeholder="От" class="filter-input" id="rating-from">
+                    <input type="text" placeholder="До" class="filter-input" id="rating-to">
+                </div>
+
+                <div class="filter-actions">
+                    <button class="btn-reset">Сброс</button>
+                </div>
+            </aside>
+
+            <!-- СЕТКА КАРТОЧЕК (пустая, JS заполнит её) -->
+            <div class="catalog-grid">
+                <!-- Карточки будут загружены через JavaScript из базы данных -->
+            </div>
+        </div>
+    </main>
+
+    <!-- ПОДВАЛ САЙТА (FOOTER) -->
+    <footer class="footer">
+        <div class="container footer-container">
+
+            <!-- Логотип -->
+            <div class="footer-col footer-logo">
+                <div class="footer-brand">ABSOLUTE CINEMA</div>
+                <p class="footer-tagline">Кино, которое стоит смотреть</p>
+            </div>
+
+            <!-- Контакты -->
+            <div class="footer-col footer-contacts">
+                <h4>Контакты</h4>
+                <p>Email: <a href="mailto:info@absolute-cinema.ru">info@absolute-cinema.ru</a></p>
+                <p>Телефон: <a href="tel:+79991234567">+7 (999) 123-45-67</a></p>
+                <p>Адрес: г. Донецк, ул. Артема, д. 1</p>
+            </div>
+
+            <!-- Копирайт -->
+            <div class="footer-col footer-copy">
+                <p>&copy; 2026 ABSOLUTE CINEMA</p>
+                <p>Все права защищены</p>
+            </div>
+
+        </div>
+    </footer>
+
+    <!-- ПОДКЛЮЧАЕМ СКРИПТЫ -->
+    <script src="catalog.js"></script>
+    <script src="api.js"></script>
+</body>
+</html>
