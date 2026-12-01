@@ -1,0 +1,15 @@
+version: '3.8'
+
+services:
+  web:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app/backend
+      - ./index.html:/app/index.html
+      - ./style.css:/app/style.css
+      - ./api.js:/app/api.js
+      - ./images:/app/images
+    env_file:
+      - ./backend/.env
