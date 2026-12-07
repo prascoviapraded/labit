@@ -1,22 +1,52 @@
-//шапка
+// ==========================================
+// JWT / СЕССИЯ — ХЕЛПЕРЫ
+// ==========================================
+function getToken() {
+    return localStorage.getItem('access_token');
+}
+
+function getAuthHeaders(extra = {}) {
+    const token = getToken();
+    const headers = { ...extra };
+    if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+    }
+    return headers;
+}
+
+function isLoggedIn() {
+    return !!getToken();
+}
+
+function logout() {
+    localStorage.removeItem('access_token');
+    localStorage.removeItem('user_id');
+    localStorage.removeItem('user_name');
+    window.location.reload();
+}
+
+// ==========================================
+// 1. ШАПКА САЙТА (ВХОД / ВЫХОД)
+// ==========================================
 document.addEventListener('DOMContentLoaded', () => {
     const headerActions = document.getElementById('header-actions');
     if (!headerActions) return;
 
-    const userId = localStorage.getItem('user_id');
+    const token = getToken();
     const userName = localStorage.getItem('user_name');
 
-    if (userId && userName) {
+    if (token && userName) {
         headerActions.innerHTML = `
             <span style="color: #fff; font-weight: bold; margin-right: 10px;">Привет, ${userName}!</span>
             <button id="logout-btn" class="btn-login" style="cursor: pointer;">Выйти</button>
         `;
-        document.getElementById('logout-btn').addEventListener('click', () => {
+        document.getElementById('logout-btn').addEventListener('click', logout);
+    } else {
+        // На всякий случай чистим старые данные без токена
+        if (!token) {
             localStorage.removeItem('user_id');
             localStorage.removeItem('user_name');
-            window.location.reload();
-        });
-    } else {
+        }
         headerActions.innerHTML = `
             <a href="login.html" class="btn-login">Войти</a>
             <a href="register.html" class="btn-register">Регистрация</a>
@@ -24,7 +54,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
-//глазик в пароле
+// ==========================================
+// 2. ГЛАЗ (ПОКАЗ ПАРОЛЯ)
+// ==========================================
 document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.toggle-password').forEach(btn => {
         btn.addEventListener('click', function () {
@@ -40,7 +72,9 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 });
 
-//валидация
+// ==========================================
+// 3. ВАЛИДАЦИЯ + РЕГИСТРАЦИЯ / ВХОД
+// ==========================================
 document.addEventListener('DOMContentLoaded', () => {
     function showError(input, span, msg) {
         if (input && span) { input.classList.add('error'); span.textContent = msg; }
@@ -101,7 +135,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // ВХОД
+    // ВХОД — сохраняем JWT
     const loginForm = document.getElementById('login-form');
     if (loginForm) {
         const email = document.getElementById('login-email');
@@ -111,11 +145,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const msgBox = document.getElementById('login-success');
 
         const checkEmail = () => { if (!emailPattern.test(email.value.trim())) { showError(email, errEmail, 'Введите корректный email'); return false; } clearError(email, errEmail); return true; };
-        //const checkPass = () => { if (pass.value.length < 6) { showError(pass, errPass, 'Пароль должен быть не короче 6 символов'); return false; } clearError(pass, errPass); return true; };
+        const checkPass = () => { if (pass.value.length < 6) { showError(pass, errPass, 'Пароль должен быть не короче 6 символов'); return false; } clearError(pass, errPass); return true; };
 
         loginForm.addEventListener('submit', async (e) => {
             e.preventDefault();
-            if (!checkEmail()) return;
+            if (!checkEmail() || !checkPass()) return;
 
             const formData = new FormData();
             formData.append('email', email.value.trim());
@@ -125,6 +159,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 const res = await fetch('/api/login', { method: 'POST', body: formData });
                 if (res.ok) {
                     const d = await res.json();
+                    // Сохраняем JWT и имя
+                    localStorage.setItem('access_token', d.access_token);
                     localStorage.setItem('user_id', d.user_id);
                     localStorage.setItem('user_name', d.name);
                     showMessage(msgBox, 'Привет, ' + d.name + '!', false);
@@ -138,7 +174,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
-//какталог
+// ==========================================
+// 4. КАТАЛОГ
+// ==========================================
 document.addEventListener('DOMContentLoaded', async () => {
     const catalogGrid = document.querySelector('.catalog-grid');
     if (!catalogGrid) return;
@@ -153,8 +191,9 @@ document.addEventListener('DOMContentLoaded', async () => {
                 card.className = 'movie-card';
                 card.dataset.genre = movie.genre;
                 card.dataset.year = movie.year;
-                card.dataset.rating = movie.rating;
+                card.dataset.rating = movie.rating || 0;
                 card.dataset.title = movie.title;
+
                 card.innerHTML = `
                     <a href="movie.html?id=${movie.id}">
                         <img src="${movie.poster}" alt="Постер ${movie.title}">
@@ -164,30 +203,28 @@ document.addEventListener('DOMContentLoaded', async () => {
                 `;
                 catalogGrid.appendChild(card);
             });
+
+            // Сообщаем catalog.js, что карточки готовы
             document.dispatchEvent(new Event('moviesLoaded'));
         }
-    } catch (error) { console.error('Ошибка каталога:', error); }
+    } catch (error) {
+        console.error('Ошибка загрузки каталога:', error);
+        catalogGrid.innerHTML = '<p style="color:#e74c3c;">Не удалось загрузить фильмы. Запустите сервер.</p>';
+    }
 });
 
-//страница фильма и кнопка избранное
+// ==========================================
+// 5. СТРАНИЦА ФИЛЬМА
+// ==========================================
 document.addEventListener('DOMContentLoaded', async () => {
-    const movieTitleEl = document.getElementById('movie-title');
-    if (!movieTitleEl) return; 
+    const titleEl = document.getElementById('movie-title');
+    if (!titleEl) return;
 
-    const urlParams = new URLSearchParams(window.location.search);
-    const movieId = urlParams.get('id');
+    const params = new URLSearchParams(window.location.search);
+    const movieId = params.get('id');
     if (!movieId) {
-        movieTitleEl.textContent = 'Фильм не найден';
+        titleEl.textContent = 'Фильм не найден';
         return;
-    }
-
-    const favBtn = document.getElementById('add-to-favorites');
-
-    // Пока грузим фильм кнопка недоступна
-    if (favBtn) {
-        favBtn.disabled = true;
-        favBtn.style.opacity = '0.6';
-        favBtn.style.cursor = 'not-allowed';
     }
 
     try {
@@ -196,63 +233,75 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         const movie = await response.json();
 
-        // Заполняем страницу
-        document.title = movie.title;
-        movieTitleEl.textContent = movie.title;
-        document.getElementById('movie-poster').src = movie.poster;
-        document.getElementById('movie-poster').alt = `Постер ${movie.title}`;
-        document.getElementById('movie-meta').textContent = `${movie.year} • ${movie.genre}`;
-        document.getElementById('movie-description').textContent = movie.description || 'Описание отсутствует';
-        document.getElementById('movie-genre').textContent = movie.genre || '—';
-        document.getElementById('movie-year').textContent = movie.year || '—';
+        document.getElementById('movie-title').textContent = movie.title;
 
-        // Для OMDb
-        window.currentMovieTitle = movie.title_en || movie.title;
-        document.dispatchEvent(new Event('movieDataLoaded'));
+        const metaEl = document.getElementById('movie-meta');
+        if (metaEl) metaEl.textContent = `${movie.year} • ${movie.genre}`;
 
-        // ID фильма на кнопке + разблокируем
+        const descEl = document.getElementById('movie-description');
+        if (descEl) descEl.textContent = movie.description || 'Описание отсутствует';
+
+        const genreEl = document.getElementById('movie-genre');
+        if (genreEl) genreEl.textContent = movie.genre || '—';
+
+        const yearEl = document.getElementById('movie-year');
+        if (yearEl) yearEl.textContent = movie.year || '—';
+
+        const poster = document.getElementById('movie-poster');
+        if (poster) {
+            poster.src = movie.poster;
+            poster.alt = movie.title;
+        }
+
+        // Кнопка избранного + проверка статуса через JWT
+        const favBtn = document.getElementById('add-to-favorites');
         if (favBtn) {
             favBtn.dataset.movieId = movie.id;
 
-            // Проверка уже в избранном
-            const userId = localStorage.getItem('user_id');
-            if (userId) {
-                const favResponse = await fetch(`/api/favorites/${userId}`);
-                if (favResponse.ok) {
-                    const favorites = await favResponse.json();
-                    const isAlreadyFavorite = favorites.some(f => f.id == movie.id);
-
-                    if (isAlreadyFavorite) {
-                        favBtn.textContent = 'Удалить из избранного';
-                        favBtn.classList.remove('btn-primary');
-                        favBtn.classList.add('btn-remove');
+            if (isLoggedIn()) {
+                try {
+                    const favResponse = await fetch('/api/favorites', {
+                        headers: getAuthHeaders()
+                    });
+                    if (favResponse.ok) {
+                        const favorites = await favResponse.json();
+                        const isAlreadyFavorite = favorites.some(f => f.id == movie.id);
+                        if (isAlreadyFavorite) {
+                            favBtn.textContent = 'Удалить из избранного';
+                            favBtn.classList.remove('btn-primary');
+                            favBtn.classList.add('btn-remove');
+                        }
+                    } else if (favResponse.status === 401) {
+                        // токен протух
+                        logout();
                     }
+                } catch (e) {
+                    console.error('Не удалось проверить избранное:', e);
                 }
             }
+        }
 
-            favBtn.disabled = false;
-            favBtn.style.opacity = '';
-            favBtn.style.cursor = '';
-        }
+        window.currentMovieTitle = movie.title_en || movie.title;
+        document.dispatchEvent(new Event('movieDataLoaded'));
+
     } catch (error) {
-        console.error('Ошибка загрузки фильма:', error);
-        movieTitleEl.textContent = 'Не удалось загрузить фильм';
-        if (favBtn) {
-            favBtn.textContent = 'Ошибка загрузки';
-        }
+        console.error(error);
+        titleEl.textContent = 'Ошибка загрузки фильма';
+        const metaEl = document.getElementById('movie-meta');
+        if (metaEl) metaEl.textContent = 'Не удалось получить данные';
     }
 });
 
-//избранные 
+// ==========================================
+// 6. ЗАГРУЗКА ИЗБРАННЫХ ФИЛЬМОВ
+// ==========================================
 document.addEventListener('DOMContentLoaded', async () => {
     const favGrid = document.getElementById('favorites-grid');
     if (!favGrid) return;
 
-    const userId = localStorage.getItem('user_id');
     const loadingText = document.getElementById('loading-text');
 
-    //  Если пользователь НЕ вошел
-    if (!userId) {
+    if (!isLoggedIn()) {
         if (loadingText) {
             loadingText.innerHTML = 'Чтобы увидеть свои списки, пожалуйста, <a href="login.html" style="color: #3498db; font-weight: bold; text-decoration: underline;">войдите в аккаунт</a>.';
             loadingText.style.fontSize = '18px';
@@ -262,23 +311,27 @@ document.addEventListener('DOMContentLoaded', async () => {
         return;
     }
 
-    //  Если пользователь вошел, загружаем фильмы
     try {
-        const response = await fetch(`/api/favorites/${userId}`);
+        const response = await fetch('/api/favorites', {
+            headers: getAuthHeaders()
+        });
+
+        if (response.status === 401) {
+            logout();
+            return;
+        }
 
         if (!response.ok) throw new Error('Ошибка загрузки');
 
         const movies = await response.json();
 
-        favGrid.innerHTML = ''; // Очищаем от текста "Загрузка..."
+        favGrid.innerHTML = '';
 
-        //  Если список пуст
         if (movies.length === 0) {
             favGrid.innerHTML = '<p style="font-size: 18px; color: #777; margin-top: 20px;">В вашем списке пока нет фильмов. Перейдите в <a href="catalog.html" style="color: #3498db; font-weight: bold; text-decoration: underline;">каталог</a>, чтобы добавить их.</p>';
             return;
         }
 
-        // Если фильмы есть, создаем карточки
         movies.forEach(movie => {
             const card = document.createElement('article');
             card.className = 'movie-card';
@@ -302,20 +355,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 });
 
-// ДОБАВЛЕНИЕ / УДАЛЕНИЕ ИЗ ИЗБРАННОГО
-
+// ==========================================
+// 7. ДОБАВЛЕНИЕ / УДАЛЕНИЕ ИЗ ИЗБРАННОГО
+// ==========================================
 const favBtn = document.getElementById('add-to-favorites');
 if (favBtn) {
     favBtn.addEventListener('click', async () => {
-        const userId = localStorage.getItem('user_id');
         const statusText = document.getElementById('favorite-status');
 
-        if (!userId) {
+        if (!isLoggedIn()) {
             if (statusText) {
                 statusText.textContent = 'Пожалуйста, войдите в аккаунт.';
                 statusText.style.color = '#e74c3c';
             }
-            //setTimeout(() => { window.location.href = 'login.html'; }, 1500);
             return;
         }
 
@@ -328,10 +380,18 @@ if (favBtn) {
         const isFavorite = favBtn.classList.contains('btn-remove');
 
         if (isFavorite) {
+            // Удаление
             try {
-                const response = await fetch(`/api/favorites?user_id=${userId}&movie_id=${movieId}`, {
-                    method: 'DELETE'
+                const response = await fetch(`/api/favorites?movie_id=${movieId}`, {
+                    method: 'DELETE',
+                    headers: getAuthHeaders()
                 });
+
+                if (response.status === 401) {
+                    logout();
+                    return;
+                }
+
                 if (response.ok) {
                     favBtn.textContent = 'Добавить в список';
                     favBtn.classList.remove('btn-remove');
@@ -345,8 +405,8 @@ if (favBtn) {
                 if (statusText) statusText.textContent = 'Ошибка сети.';
             }
         } else {
+            // Добавление
             const formData = new FormData();
-            formData.append('user_id', userId);
             formData.append('movie_id', movieId);
 
             try {
@@ -357,8 +417,14 @@ if (favBtn) {
 
                 const response = await fetch('/api/favorites', {
                     method: 'POST',
+                    headers: getAuthHeaders(),
                     body: formData
                 });
+
+                if (response.status === 401) {
+                    logout();
+                    return;
+                }
 
                 if (response.ok) {
                     favBtn.textContent = 'Удалить из избранного';

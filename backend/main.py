@@ -1,15 +1,27 @@
-from fastapi import FastAPI, Form, HTTPException
+from fastapi import FastAPI, Form, HTTPException, Depends, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 from backend.database import get_db, init_db
 from passlib.context import CryptContext
+from jose import JWTError, jwt
+from datetime import datetime, timedelta, timezone
 import os
 import sqlite3
 from dotenv import load_dotenv
 
 load_dotenv()
+
+# ==========================================
+# JWT НАСТРОЙКИ
+# ==========================================
+SECRET_KEY = os.getenv("SECRET_KEY", "absolute-cinema-secret-key-change-me-in-production-2026")
+ALGORITHM = "HS256"
+ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 * 7  # 7 дней
+
+security = HTTPBearer(auto_error=False)
 
 app = FastAPI()
 
@@ -27,6 +39,52 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 # Инициализация БД
 init_db()
+
+
+# ==========================================
+# JWT ХЕЛПЕРЫ
+# ==========================================
+def create_access_token(data: dict, expires_delta: timedelta | None = None) -> str:
+    to_encode = data.copy()
+    expire = datetime.now(timezone.utc) + (expires_delta or timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES))
+    to_encode.update({"exp": expire})
+    return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+
+
+def get_current_user(credentials: HTTPAuthorizationCredentials | None = Depends(security)):
+    """Достаёт пользователя из JWT. Если токена нет или он битый — 401."""
+    if credentials is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Требуется авторизация",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    token = credentials.credentials
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        user_id: int | None = payload.get("sub")
+        name: str | None = payload.get("name")
+        if user_id is None:
+            raise HTTPException(status_code=401, detail="Неверный токен")
+        return {"id": int(user_id), "name": name}
+    except JWTError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Токен недействителен или истёк",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+
+def get_optional_user(credentials: HTTPAuthorizationCredentials | None = Depends(security)):
+    """То же самое, но не падает, если токена нет (для публичных мест)."""
+    if credentials is None:
+        return None
+    try:
+        return get_current_user(credentials)
+    except HTTPException:
+        return None
+
 
 # ==========================================
 # РАЗДАЧА СТАТИЧЕСКИХ ФАЙЛОВ (САЙТА)
@@ -81,6 +139,7 @@ def get_movies():
     conn.close()
     return movies
 
+
 # 2. Один фильм по ID
 @app.get("/api/movies/{movie_id}")
 def get_movie(movie_id: int):
@@ -93,21 +152,20 @@ def get_movie(movie_id: int):
         raise HTTPException(status_code=404, detail="Фильм не найден")
     return dict(movie)
 
-# 3. Регистрация (БЕЗ ПАДЕНИЙ)
+
+# 3. Регистрация
 @app.post("/api/register")
 def register(name: str = Form(...), email: str = Form(...), password: str = Form(...)):
     conn = get_db()
     cursor = conn.cursor()
-    
-    # Проверяем, есть ли уже такой email
+
     cursor.execute("SELECT id FROM users WHERE email = ?", (email,))
     if cursor.fetchone():
         conn.close()
         raise HTTPException(status_code=400, detail="Пользователь с таким email уже существует")
-    
-    # ХЕШИРУЕМ пароль
+
     password_hash = pwd_context.hash(password)
-    
+
     try:
         cursor.execute(
             "INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)",
@@ -117,14 +175,15 @@ def register(name: str = Form(...), email: str = Form(...), password: str = Form
     except sqlite3.IntegrityError:
         conn.close()
         raise HTTPException(status_code=400, detail="Этот email уже занят")
-    except Exception as e:
+    except Exception:
         conn.close()
         raise HTTPException(status_code=500, detail="Ошибка базы данных")
-    
+
     conn.close()
     return {"message": "Регистрация успешна!"}
 
-# 4. Вход
+
+# 4. Вход — теперь возвращает JWT
 @app.post("/api/login")
 def login(email: str = Form(...), password: str = Form(...)):
     conn = get_db()
@@ -132,15 +191,41 @@ def login(email: str = Form(...), password: str = Form(...)):
     cursor.execute("SELECT id, name, password_hash FROM users WHERE email = ?", (email,))
     user = cursor.fetchone()
     conn.close()
+
     if not user:
         raise HTTPException(status_code=401, detail="Неверный email или пароль")
     if not pwd_context.verify(password, user["password_hash"]):
         raise HTTPException(status_code=401, detail="Неверный email или пароль")
-    return {"message": "Вход выполнен!", "user_id": user["id"], "name": user["name"]}
 
-# 5. Добавление в избранное
+    access_token = create_access_token(
+        data={"sub": str(user["id"]), "name": user["name"]}
+    )
+
+    return {
+        "message": "Вход выполнен!",
+        "access_token": access_token,
+        "token_type": "bearer",
+        "user_id": user["id"],
+        "name": user["name"],
+    }
+
+
+# 5. Текущий пользователь (проверка сессии)
+@app.get("/api/me")
+def get_me(current_user: dict = Depends(get_current_user)):
+    return {
+        "id": current_user["id"],
+        "name": current_user["name"],
+    }
+
+
+# 6. Добавление в избранное (только по JWT)
 @app.post("/api/favorites")
-def add_to_favorites(user_id: int = Form(...), movie_id: int = Form(...)):
+def add_to_favorites(
+    movie_id: int = Form(...),
+    current_user: dict = Depends(get_current_user),
+):
+    user_id = current_user["id"]
     conn = get_db()
     cursor = conn.cursor()
     try:
@@ -152,14 +237,16 @@ def add_to_favorites(user_id: int = Form(...), movie_id: int = Form(...)):
         return {"message": "Фильм добавлен в избранное!"}
     except sqlite3.IntegrityError:
         return {"message": "Фильм уже в избранном"}
-    except Exception as e:
+    except Exception:
         raise HTTPException(status_code=500, detail="Ошибка базы данных")
     finally:
         conn.close()
 
-# 6. Получение избранных фильмов
-@app.get("/api/favorites/{user_id}")
-def get_favorites(user_id: int):
+
+# 7. Получение избранных фильмов (только своих)
+@app.get("/api/favorites")
+def get_favorites(current_user: dict = Depends(get_current_user)):
+    user_id = current_user["id"]
     conn = get_db()
     cursor = conn.cursor()
     cursor.execute("""
@@ -171,9 +258,14 @@ def get_favorites(user_id: int):
     conn.close()
     return favorites
 
-# 7. Удаление из избранного
+
+# 8. Удаление из избранного
 @app.delete("/api/favorites")
-def remove_from_favorites(user_id: int, movie_id: int):
+def remove_from_favorites(
+    movie_id: int,
+    current_user: dict = Depends(get_current_user),
+):
+    user_id = current_user["id"]
     conn = get_db()
     cursor = conn.cursor()
     cursor.execute(
