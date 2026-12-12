@@ -120,6 +120,7 @@
 
     <script src="api.js"></script>
     <script>
+    // Ключ Яндекс.Карт берём из окружения сервера (/api/config), не из git
     (async function loadMap() {
         try {
             const res = await fetch('/api/config');
@@ -127,29 +128,27 @@
             const key = cfg.yandex_maps_api_key || '';
             if (!key) {
                 const mapEl = document.getElementById('map');
-                if (mapEl) mapEl.textContent = 'Карта недоступна: не задан YANDEX_MAPS_API_KEY';
+                if (mapEl) mapEl.textContent = 'Карта недоступна: не задан YANDEX_MAPS_API_KEY в backend/.env';
                 return;
             }
-            await new Promise((resolve, reject) => {
-                const s = document.createElement('script');
-                s.src = 'https://api-maps.yandex.ru/2.1/?apikey=' + encodeURIComponent(key) + '&lang=ru_RU';
-                s.onload = resolve;
-                s.onerror = reject;
-                document.head.appendChild(s);
-            });
-            ymaps.ready(function () {
-                var myMap = new ymaps.Map('map', {
-                    center: [48.006472, 37.804740],
-                    zoom: 15
+            const s = document.createElement('script');
+            s.src = 'https://api-maps.yandex.ru/2.1/?apikey=' + encodeURIComponent(key) + '&lang=ru_RU';
+            s.onload = function () {
+                ymaps.ready(function () {
+                    var myMap = new ymaps.Map('map', {
+                        center: [48.006472, 37.804740],
+                        zoom: 15
+                    });
+                    var myPlacemark = new ymaps.Placemark([48.006472, 37.804740], {
+                        hintContent: 'ABSOLUTE CINEMA',
+                        balloonContent: 'г. Донецк, ул. Артема, д. 1'
+                    });
+                    myMap.geoObjects.add(myPlacemark);
                 });
-                var myPlacemark = new ymaps.Placemark([48.006472, 37.804740], {
-                    hintContent: 'ABSOLUTE CINEMA',
-                    balloonContent: 'г. Донецк, ул. Артема, д. 1'
-                });
-                myMap.geoObjects.add(myPlacemark);
-            });
+            };
+            document.head.appendChild(s);
         } catch (e) {
-            console.error('Карта:', e);
+            console.error('Не удалось загрузить карту', e);
         }
     })();
     </script>
