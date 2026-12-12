@@ -450,31 +450,3 @@ def remove_from_favorites(
     conn.commit()
     conn.close()
     return {"message": "Фильм удален из избранного"}
-
-
-@app.post("/api/contact")
-def submit_contact(
-    name: str = Form(...),
-    email: str = Form(...),
-    message: str = Form(...),
-):
-    name = (name or "").strip()
-    email = normalize_email(email)
-    message = (message or "").strip()
-
-    if len(name) < 2:
-        raise HTTPException(status_code=400, detail="Укажите имя")
-    if "@" not in email or "." not in email:
-        raise HTTPException(status_code=400, detail="Укажите корректный email")
-    if len(message) < 5:
-        raise HTTPException(status_code=400, detail="Сообщение слишком короткое")
-
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute(
-        "INSERT INTO contact_requests (name, email, message) VALUES (?, ?, ?)",
-        (name, email, message),
-    )
-    conn.commit()
-    conn.close()
-    return {"message": "Заявка отправлена. Спасибо!"}
