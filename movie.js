@@ -1,43 +1,44 @@
-﻿// ============================================
-// ЗАГРУЗКА РЕЙТИНГА ИЗ OMDb API
 // ============================================
-const OMDB_API_KEY = 'dd7e6915'; // Убедись, что тут твой реальный ключ!
-
+// РЕЙТИНГ: OMDb через бэкенд, иначе рейтинг из своей БД
+// ============================================
 const ratingElement = document.getElementById('omdb-rating');
 const votesElement = document.getElementById('omdb-votes');
 
 async function loadRating() {
     if (!ratingElement || !votesElement) return;
 
-    // Ждём, пока api.js загрузит данные и передаст нам название
-    const movieTitle = window.currentMovieTitle || 'Dune';
+    const movieTitle = window.currentMovieTitle;
+    const dbRating = window.currentMovieDbRating;
+
+    // Нет названия — только рейтинг из базы (без чужого fallback «Dune»)
+    if (!movieTitle) {
+        ratingElement.textContent = dbRating != null ? String(dbRating) : '—';
+        votesElement.textContent = dbRating != null ? '(из каталога)' : '(нет данных)';
+        return;
+    }
 
     try {
-        const url = `https://www.omdbapi.com/?t=${encodeURIComponent(movieTitle)}&apikey=${OMDB_API_KEY}`;
+        const url = `/api/omdb-rating?title=${encodeURIComponent(movieTitle)}`;
         const response = await fetch(url);
-
-        if (!response.ok) throw new Error(`HTTP ошибка: ${response.status}`);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
         const data = await response.json();
 
-        if (data.Response === 'False') {
-            // Если фильм не найден (например, русское название), показываем прочерк
-            ratingElement.textContent = '—';
-            votesElement.textContent = '(нет данных)';
+        if (!data.found || !data.imdbRating || data.imdbRating === 'N/A') {
+            ratingElement.textContent = dbRating != null ? String(dbRating) : '—';
+            votesElement.textContent = dbRating != null ? '(из каталога)' : '(нет данных)';
             return;
         }
 
-        ratingElement.textContent = data.imdbRating || '—';
+        ratingElement.textContent = data.imdbRating;
         votesElement.textContent = data.imdbVotes ? `(${data.imdbVotes} оценок)` : '';
-
     } catch (error) {
         console.error('Ошибка загрузки рейтинга:', error);
-        ratingElement.textContent = '—';
-        votesElement.textContent = 'не удалось загрузить';
+        ratingElement.textContent = dbRating != null ? String(dbRating) : '—';
+        votesElement.textContent = dbRating != null ? '(из каталога)' : 'не удалось загрузить';
     }
 }
 
-// Слушаем событие от api.js, что данные фильма загружены, и только тогда идём в OMDb
 document.addEventListener('movieDataLoaded', () => {
     loadRating();
 });

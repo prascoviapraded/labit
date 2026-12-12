@@ -6,10 +6,7 @@ services:
     ports:
       - "8000:8000"
     volumes:
-      - ./backend:/app/backend
-      - ./index.html:/app/index.html
-      - ./style.css:/app/style.css
-      - ./api.js:/app/api.js
-      - ./images:/app/images
+      # Монтируем весь проект, а не отдельные файлы
+      - .:/app
     env_file:
       - ./backend/.env
