@@ -28,17 +28,67 @@ document.addEventListener('DOMContentLoaded', () => {
   const userName = localStorage.getItem('user_name');
   headerActions.textContent = '';
   if (token && userName) {
-    const greet = document.createElement('span');
-    greet.style.cssText = 'color:#fff;font-weight:bold;margin-right:10px';
-    greet.textContent = 'Привет, ' + userName + '!';
+    const menu = document.createElement('div');
+    menu.className = 'account-menu';
+
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'account-menu-btn';
+    trigger.setAttribute('aria-haspopup', 'true');
+    trigger.setAttribute('aria-expanded', 'false');
+
+    const label = document.createElement('span');
+    label.className = 'account-menu-label';
+    label.textContent = 'Аккаунт';
+
+    const nameEl = document.createElement('span');
+    nameEl.className = 'account-menu-name';
+    nameEl.textContent = userName;
+
+    const chevron = document.createElement('span');
+    chevron.className = 'account-menu-chevron';
+    chevron.textContent = '▾';
+
+    trigger.appendChild(label);
+    trigger.appendChild(nameEl);
+    trigger.appendChild(chevron);
+
+    const dropdown = document.createElement('div');
+    dropdown.className = 'account-dropdown';
+    dropdown.setAttribute('role', 'menu');
+
+    const changeLink = document.createElement('a');
+    changeLink.href = 'change-password.html';
+    changeLink.className = 'account-dropdown-item';
+    changeLink.setAttribute('role', 'menuitem');
+    changeLink.textContent = 'Изменить пароль';
+
     const logoutBtn = document.createElement('button');
-    logoutBtn.id = 'logout-btn';
-    logoutBtn.className = 'btn-login';
-    logoutBtn.style.cursor = 'pointer';
+    logoutBtn.type = 'button';
+    logoutBtn.className = 'account-dropdown-item account-dropdown-logout';
+    logoutBtn.setAttribute('role', 'menuitem');
     logoutBtn.textContent = 'Выйти';
     logoutBtn.addEventListener('click', logout);
-    headerActions.appendChild(greet);
-    headerActions.appendChild(logoutBtn);
+
+    dropdown.appendChild(changeLink);
+    dropdown.appendChild(logoutBtn);
+
+    menu.appendChild(trigger);
+    menu.appendChild(dropdown);
+    headerActions.appendChild(menu);
+
+    const setOpen = (open) => {
+      menu.classList.toggle('is-open', open);
+      trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+    };
+
+    trigger.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setOpen(!menu.classList.contains('is-open'));
+    });
+
+    document.addEventListener('click', () => setOpen(false));
+    menu.addEventListener('click', (e) => e.stopPropagation());
   } else {
     if (!token) {
       localStorage.removeItem('user_id');
@@ -54,6 +104,10 @@ document.addEventListener('DOMContentLoaded', () => {
     regLink.textContent = 'Регистрация';
     headerActions.appendChild(loginLink);
     headerActions.appendChild(regLink);
+  }
+
+  if (document.getElementById('change-password-form') && !isLoggedIn()) {
+    window.location.href = 'login.html';
   }
 });
 
@@ -321,18 +375,18 @@ document.addEventListener('DOMContentLoaded', () => {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!isLoggedIn()) {
-      if (msgBox) { msgBox.textContent = 'Нужно войти в аккаунт'; msgBox.style.color = '#e74c3c'; }
+      if (msgBox) { msgBox.style.display = 'block'; msgBox.textContent = 'Нужно войти в аккаунт'; msgBox.style.color = '#e74c3c'; }
       return;
     }
     const current = document.getElementById('current-password');
     const next = document.getElementById('new-password');
     const next2 = document.getElementById('new-password2');
     if (!next || next.value.length < 6) {
-      if (msgBox) { msgBox.textContent = 'Новый пароль должен быть не короче 6 символов'; msgBox.style.color = '#e74c3c'; }
+      if (msgBox) { msgBox.style.display = 'block'; msgBox.textContent = 'Новый пароль должен быть не короче 6 символов'; msgBox.style.color = '#e74c3c'; }
       return;
     }
     if (!next2 || next.value !== next2.value) {
-      if (msgBox) { msgBox.textContent = 'Пароли не совпадают'; msgBox.style.color = '#e74c3c'; }
+      if (msgBox) { msgBox.style.display = 'block'; msgBox.textContent = 'Пароли не совпадают'; msgBox.style.color = '#e74c3c'; }
       return;
     }
     const formData = new FormData();
@@ -346,14 +400,15 @@ document.addEventListener('DOMContentLoaded', () => {
       if (res.status === 401) { logout(); return; }
       if (res.ok) {
         if (data.access_token) localStorage.setItem('access_token', data.access_token);
-        if (msgBox) { msgBox.textContent = data.message || 'Пароль изменён'; msgBox.style.color = '#27ae60'; }
+        if (msgBox) { msgBox.style.display = 'block'; msgBox.textContent = data.message || 'Пароль изменён'; msgBox.style.color = '#27ae60'; }
         form.reset();
       } else if (msgBox) {
+        msgBox.style.display = 'block';
         msgBox.textContent = 'Ошибка: ' + (data.detail || res.status);
         msgBox.style.color = '#e74c3c';
       }
     } catch (err) {
-      if (msgBox) { msgBox.textContent = 'Сервер недоступен'; msgBox.style.color = '#e74c3c'; }
+      if (msgBox) { msgBox.style.display = 'block'; msgBox.textContent = 'Сервер недоступен'; msgBox.style.color = '#e74c3c'; }
     } finally {
       if (submitBtn) submitBtn.disabled = false;
     }
