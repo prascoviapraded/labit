@@ -41,3 +41,5 @@ venv\Scripts\activate
 
 pip install -r backend\requirements.txt
 uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000
+
+http://127.0.0.1:8000
