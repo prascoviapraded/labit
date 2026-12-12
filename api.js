@@ -372,21 +372,37 @@ document.addEventListener('DOMContentLoaded', () => {
   const form = document.getElementById('change-password-form');
   if (!form) return;
   const msgBox = document.getElementById('change-password-msg');
+
+  function showPwdMsg(text, isError) {
+    if (!msgBox) return;
+    msgBox.style.display = 'block';
+    msgBox.textContent = text;
+    if (isError) {
+      msgBox.style.backgroundColor = '#fadbd8';
+      msgBox.style.color = '#c0392b';
+      msgBox.style.border = '1px solid #f5b7b1';
+    } else {
+      msgBox.style.backgroundColor = '#d4edda';
+      msgBox.style.color = '#155724';
+      msgBox.style.border = '1px solid #c3e6cb';
+    }
+  }
+
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!isLoggedIn()) {
-      if (msgBox) { msgBox.style.display = 'block'; msgBox.textContent = 'Нужно войти в аккаунт'; msgBox.style.color = '#e74c3c'; }
+      showPwdMsg('Нужно войти в аккаунт', true);
       return;
     }
     const current = document.getElementById('current-password');
     const next = document.getElementById('new-password');
     const next2 = document.getElementById('new-password2');
     if (!next || next.value.length < 6) {
-      if (msgBox) { msgBox.style.display = 'block'; msgBox.textContent = 'Новый пароль должен быть не короче 6 символов'; msgBox.style.color = '#e74c3c'; }
+      showPwdMsg('Новый пароль должен быть не короче 6 символов', true);
       return;
     }
     if (!next2 || next.value !== next2.value) {
-      if (msgBox) { msgBox.style.display = 'block'; msgBox.textContent = 'Пароли не совпадают'; msgBox.style.color = '#e74c3c'; }
+      showPwdMsg('Пароли не совпадают', true);
       return;
     }
     const formData = new FormData();
@@ -400,15 +416,13 @@ document.addEventListener('DOMContentLoaded', () => {
       if (res.status === 401) { logout(); return; }
       if (res.ok) {
         if (data.access_token) localStorage.setItem('access_token', data.access_token);
-        if (msgBox) { msgBox.style.display = 'block'; msgBox.textContent = data.message || 'Пароль изменён'; msgBox.style.color = '#27ae60'; }
+        showPwdMsg('Пароль изменён', false);
         form.reset();
-      } else if (msgBox) {
-        msgBox.style.display = 'block';
-        msgBox.textContent = 'Ошибка: ' + (data.detail || res.status);
-        msgBox.style.color = '#e74c3c';
+      } else {
+        showPwdMsg('Ошибка: ' + (data.detail || res.status), true);
       }
     } catch (err) {
-      if (msgBox) { msgBox.style.display = 'block'; msgBox.textContent = 'Сервер недоступен'; msgBox.style.color = '#e74c3c'; }
+      showPwdMsg('Сервер недоступен', true);
     } finally {
       if (submitBtn) submitBtn.disabled = false;
     }
