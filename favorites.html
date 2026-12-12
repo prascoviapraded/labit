@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
@@ -6,74 +6,70 @@
     <title>Избранное</title>
     <link rel="stylesheet" href="style.css">
     <link rel="icon" type="image/png" href="images/logo.jpg">
-
 </head>
 <body>
 
-    <!-- ШАПКА САЙТА (HEADER) -->
     <header class="header">
         <div class="container header-container">
-            <!-- Логотип -->
             <a href="index.html" class="logotype">
-                <img src="images\logo.jpg" alt="Логотип">
+                <img src="images/logo.jpg" alt="Логотип">
                 <div class="logo">ABSOLUTE CINEMA</div>
-
             </a>
-            <!-- Навигация (NAV) -->
             <nav class="nav">
                 <a href="index.html">Главная</a>
                 <a href="catalog.html">Каталог</a>
                 <a href="favorites.html">Мои списки</a>
-
+                <a href="contacts.html">Контакты</a>
             </nav>
-
-            <!-- Блок поиска и входа -->
-            <div class="header-actions" id="header-actions">
-                <!-- Сюда JS будет вставлять либо кнопки входа, либо имя пользователя -->
-            </div>
+            <div class="header-actions" id="header-actions"></div>
         </div>
     </header>
-
-    <!-- ОСНОВНОЙ КОНТЕНТ (MAIN) -->
 
     <main class="main-content container">
         <h1>Избранное</h1>
         <p>Здесь хранятся фильмы, которые вы добавили в список «Посмотреть позже».</p>
 
-        <!-- Сюда JS будет вставлять карточки из базы -->
         <div class="movie-grid" id="favorites-grid" style="margin-top: 20px;">
-            <!-- Пока грузится, показываем текст -->
             <p id="loading-text">Загрузка ваших фильмов...</p>
         </div>
+
+        <section class="auth-box" style="margin-top: 40px; max-width: 420px;">
+            <h2 class="auth-title" style="font-size: 1.4rem;">Смена пароля</h2>
+            <p class="auth-subtitle">После смены все старые сессии перестанут работать.</p>
+            <form class="auth-form" id="change-password-form">
+                <label for="current-password">Текущий пароль</label>
+                <input type="password" id="current-password" required>
+
+                <label for="new-password">Новый пароль</label>
+                <input type="password" id="new-password" required minlength="6">
+
+                <label for="new-password2">Повторите новый пароль</label>
+                <input type="password" id="new-password2" required minlength="6">
+
+                <button type="submit" class="btn-submit">Сменить пароль</button>
+                <div id="change-password-msg" style="margin-top:10px;"></div>
+            </form>
+        </section>
     </main>
 
-    <!-- ПОДВАЛ САЙТА (FOOTER) -->
     <footer class="footer">
         <div class="container footer-container">
-
-            <!-- Логотип -->
             <div class="footer-col footer-logo">
                 <div class="footer-brand">ABSOLUTE CINEMA</div>
                 <p class="footer-tagline">Кино, которое стоит смотреть</p>
             </div>
-
-            <!-- Контакты -->
             <div class="footer-col footer-contacts">
                 <h4>Контакты</h4>
                 <p>Email: <a href="mailto:info@absolute-cinema.ru">info@absolute-cinema.ru</a></p>
                 <p>Телефон: <a href="tel:+79991234567">+7 (999) 123-45-67</a></p>
                 <p>Адрес: г. Донецк, ул. Артема, д. 1</p>
             </div>
-
-            <!-- Копирайт -->
             <div class="footer-col footer-copy">
                 <p>&copy; 2026 ABSOLUTE CINEMA</p>
                 <p>Все права защищены</p>
             </div>
-
         </div>
     </footer>
     <script src="api.js"></script>
-
 </body>
 </html>
