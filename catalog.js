@@ -1,160 +1,233 @@
-﻿// ============================================
-// ПОЛУЧАЕМ ВСЕ НУЖНЫЕ ЭЛЕМЕНТЫ
+// ============================================
+// КАТАЛОГ: фильтры в URL, серверная пагинация и поиск
 // ============================================
 const catalogGrid = document.querySelector('.catalog-grid');
-let allCards = []; // Создаём пустой массив, api.js его заполнит
 const genreCheckboxes = document.querySelectorAll('.genre-filter');
 const yearFromInput = document.getElementById('year-from');
 const yearToInput = document.getElementById('year-to');
 const ratingFromInput = document.getElementById('rating-from');
 const ratingToInput = document.getElementById('rating-to');
-const actorFilter = document.getElementById('actor-filter');
 const searchInput = document.getElementById('search-input');
 const searchBtn = document.getElementById('search-btn');
 const sortSelect = document.getElementById('sort-select');
+const paginationEl = document.getElementById('catalog-pagination');
 
-// ============================================
-// ФИЛЬТРАЦИЯ
-// ============================================
-function filterCards() {
-    // Защита: если api.js ещё не загрузил карточки, ничего не делаем
-    if (allCards.length === 0) return;
+let currentPage = 1;
+let totalPages = 1;
+let debounceTimer = null;
+let loading = false;
+
+function readFiltersFromUrl() {
+    const p = new URLSearchParams(window.location.search);
+
+    if (searchInput && p.has('search')) {
+        searchInput.value = p.get('search') || '';
+    }
+    if (sortSelect && p.has('sort')) {
+        sortSelect.value = p.get('sort') || 'default';
+    }
+    if (yearFromInput && p.has('year_from')) yearFromInput.value = p.get('year_from');
+    if (yearToInput && p.has('year_to')) yearToInput.value = p.get('year_to');
+    if (ratingFromInput && p.has('rating_from')) ratingFromInput.value = p.get('rating_from');
+    if (ratingToInput && p.has('rating_to')) ratingToInput.value = p.get('rating_to');
+
+    const genres = (p.get('genre') || '').split(',').filter(Boolean);
+    genreCheckboxes.forEach(cb => {
+        cb.checked = genres.includes(cb.value);
+    });
+
+    currentPage = Math.max(1, parseInt(p.get('page') || '1', 10) || 1);
+}
+
+function writeFiltersToUrl() {
+    const p = new URLSearchParams();
+
+    const search = searchInput ? searchInput.value.trim() : '';
+    if (search) p.set('search', search);
 
     const selectedGenres = Array.from(genreCheckboxes)
         .filter(cb => cb.checked)
         .map(cb => cb.value);
+    if (selectedGenres.length) p.set('genre', selectedGenres.join(','));
 
-    const yearFrom = parseInt(yearFromInput.value) || 0;
-    const yearTo = parseInt(yearToInput.value) || 9999;
-    const ratingFrom = parseFloat(ratingFromInput.value) || 0;
-    const ratingTo = parseFloat(ratingToInput.value) || 10;
-    const selectedActor = actorFilter ? actorFilter.value : '';
-    const searchText = searchInput.value.trim().toLowerCase();
+    if (yearFromInput && yearFromInput.value.trim()) p.set('year_from', yearFromInput.value.trim());
+    if (yearToInput && yearToInput.value.trim()) p.set('year_to', yearToInput.value.trim());
+    if (ratingFromInput && ratingFromInput.value.trim()) p.set('rating_from', ratingFromInput.value.trim());
+    if (ratingToInput && ratingToInput.value.trim()) p.set('rating_to', ratingToInput.value.trim());
 
-    let visibleCount = 0;
+    const sort = sortSelect ? sortSelect.value : 'default';
+    if (sort && sort !== 'default') p.set('sort', sort);
 
-    allCards.forEach(card => {
-        const cardGenre = card.dataset.genre;
-        const cardYear = parseInt(card.dataset.year);
-        const cardRating = parseFloat(card.dataset.rating);
-        const cardTitle = card.dataset.title.toLowerCase();
-        const cardActors = card.dataset.actors || '';
+    if (currentPage > 1) p.set('page', String(currentPage));
 
-        const genreMatch = selectedGenres.length === 0 || selectedGenres.includes(cardGenre);
-        const yearMatch = cardYear >= yearFrom && cardYear <= yearTo;
-        const ratingMatch = cardRating >= ratingFrom && cardRating <= ratingTo;
-        const actorMatch = selectedActor === '' || cardActors.includes(selectedActor);
-        const searchMatch = searchText === '' || cardTitle.includes(searchText);
+    const qs = p.toString();
+    const newUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+    window.history.replaceState({}, '', newUrl);
+}
 
-        if (genreMatch && yearMatch && ratingMatch && searchMatch && actorMatch) {
-            card.style.display = '';
-            visibleCount++;
-        } else {
-            card.style.display = 'none';
+function buildQuery() {
+    const p = new URLSearchParams();
+    const search = searchInput ? searchInput.value.trim() : '';
+    if (search) p.set('search', search);
+
+    const selectedGenres = Array.from(genreCheckboxes)
+        .filter(cb => cb.checked)
+        .map(cb => cb.value);
+    if (selectedGenres.length) p.set('genre', selectedGenres.join(','));
+
+    if (yearFromInput && yearFromInput.value.trim()) p.set('year_from', yearFromInput.value.trim());
+    if (yearToInput && yearToInput.value.trim()) p.set('year_to', yearToInput.value.trim());
+    if (ratingFromInput && ratingFromInput.value.trim()) p.set('rating_from', ratingFromInput.value.trim());
+    if (ratingToInput && ratingToInput.value.trim()) p.set('rating_to', ratingToInput.value.trim());
+
+    const sort = sortSelect ? sortSelect.value : 'default';
+    p.set('sort', sort || 'default');
+    p.set('page', String(currentPage));
+    p.set('per_page', '12');
+    return p.toString();
+}
+
+function renderCards(items) {
+    if (!catalogGrid) return;
+    catalogGrid.textContent = '';
+
+    if (!items.length) {
+        const empty = document.createElement('div');
+        empty.className = 'no-results';
+        empty.textContent = 'По вашему запросу ничего не найдено';
+        catalogGrid.appendChild(empty);
+        return;
+    }
+
+    items.forEach(movie => {
+        const card = document.createElement('article');
+        card.className = 'movie-card';
+
+        const link = document.createElement('a');
+        link.href = `movie.html?id=${movie.id}`;
+
+        const img = document.createElement('img');
+        img.src = movie.poster;
+        img.alt = 'Постер ' + movie.title;
+
+        const h3 = document.createElement('h3');
+        h3.textContent = movie.title;
+
+        const year = document.createElement('p');
+        year.className = 'year';
+        year.textContent = movie.year != null ? String(movie.year) : '';
+
+        const rating = document.createElement('p');
+        rating.className = 'rating';
+        rating.textContent = '★ ' + (movie.rating != null ? movie.rating : '—');
+
+        link.appendChild(img);
+        link.appendChild(h3);
+        link.appendChild(year);
+        link.appendChild(rating);
+        card.appendChild(link);
+        catalogGrid.appendChild(card);
+    });
+}
+
+function renderPagination() {
+    if (!paginationEl) return;
+    paginationEl.textContent = '';
+    if (totalPages <= 1) return;
+
+    const prev = document.createElement('button');
+    prev.type = 'button';
+    prev.className = 'btn-reset';
+    prev.textContent = '← Назад';
+    prev.disabled = currentPage <= 1;
+    prev.addEventListener('click', () => {
+        if (currentPage > 1) {
+            currentPage -= 1;
+            loadMovies();
         }
     });
 
-    let noResults = document.querySelector('.no-results');
-    if (visibleCount === 0) {
-        if (!noResults) {
-            noResults = document.createElement('div');
-            noResults.className = 'no-results';
-            noResults.textContent = 'По вашему запросу ничего не найдено';
-            catalogGrid.appendChild(noResults);
+    const info = document.createElement('span');
+    info.style.margin = '0 12px';
+    info.textContent = `Стр. ${currentPage} из ${totalPages}`;
+
+    const next = document.createElement('button');
+    next.type = 'button';
+    next.className = 'btn-reset';
+    next.textContent = 'Вперёд →';
+    next.disabled = currentPage >= totalPages;
+    next.addEventListener('click', () => {
+        if (currentPage < totalPages) {
+            currentPage += 1;
+            loadMovies();
         }
-        noResults.style.display = '';
-    } else if (noResults) {
-        noResults.style.display = 'none';
+    });
+
+    paginationEl.appendChild(prev);
+    paginationEl.appendChild(info);
+    paginationEl.appendChild(next);
+}
+
+async function loadMovies() {
+    if (!catalogGrid || loading) return;
+    loading = true;
+    writeFiltersToUrl();
+
+    try {
+        const response = await fetch('/api/movies?' + buildQuery());
+        if (!response.ok) throw new Error('Ошибка загрузки');
+        const data = await response.json();
+        const items = Array.isArray(data) ? data : (data.items || []);
+        totalPages = Array.isArray(data) ? 1 : (data.pages || 1);
+        currentPage = Array.isArray(data) ? 1 : (data.page || 1);
+        renderCards(items);
+        renderPagination();
+    } catch (error) {
+        console.error('Ошибка загрузки каталога:', error);
+        catalogGrid.textContent = '';
+        const p = document.createElement('p');
+        p.style.color = '#e74c3c';
+        p.textContent = 'Не удалось загрузить фильмы. Запустите сервер.';
+        catalogGrid.appendChild(p);
+    } finally {
+        loading = false;
     }
 }
 
-// ============================================
-// ФУНКЦИЯ СОРТИРОВКИ
-// ============================================
-function sortCards() {
-    if (allCards.length === 0) return;
-
-    const sortValue = sortSelect.value;
-    if (sortValue === 'default') return;
-
-    const sorted = [...allCards].sort((a, b) => {
-        const aRating = parseFloat(a.dataset.rating);
-        const bRating = parseFloat(b.dataset.rating);
-        const aYear = parseInt(a.dataset.year);
-        const bYear = parseInt(b.dataset.year);
-
-        switch (sortValue) {
-            case 'rating-desc': return bRating - aRating;
-            case 'rating-asc': return aRating - bRating;
-            case 'year-desc': return bYear - aYear;
-            case 'year-asc': return aYear - bYear;
-        }
-    });
-
-    sorted.forEach(card => catalogGrid.appendChild(card));
-}
-
-// ============================================
-// ОБРАБОТЧИКИ СОБЫТИЙ
-// ============================================
-genreCheckboxes.forEach(cb => cb.addEventListener('change', filterCards));
-
-let debounceTimer;
-function debouncedFilter() {
+function scheduleLoad(resetPage = true) {
+    if (resetPage) currentPage = 1;
     clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(filterCards, 300);
+    debounceTimer = setTimeout(loadMovies, 300);
 }
 
-yearFromInput.addEventListener('input', debouncedFilter);
-yearToInput.addEventListener('input', debouncedFilter);
-ratingFromInput.addEventListener('input', debouncedFilter);
-ratingToInput.addEventListener('input', debouncedFilter);
+if (catalogGrid) {
+    readFiltersFromUrl();
 
-if (actorFilter) actorFilter.addEventListener('change', filterCards);
+    genreCheckboxes.forEach(cb => cb.addEventListener('change', () => scheduleLoad(true)));
 
-searchInput.addEventListener('input', debouncedFilter);
-searchBtn.addEventListener('click', filterCards);
+    if (yearFromInput) yearFromInput.addEventListener('input', () => scheduleLoad(true));
+    if (yearToInput) yearToInput.addEventListener('input', () => scheduleLoad(true));
+    if (ratingFromInput) ratingFromInput.addEventListener('input', () => scheduleLoad(true));
+    if (ratingToInput) ratingToInput.addEventListener('input', () => scheduleLoad(true));
+    if (searchInput) searchInput.addEventListener('input', () => scheduleLoad(true));
+    if (searchBtn) searchBtn.addEventListener('click', () => scheduleLoad(true));
+    if (sortSelect) sortSelect.addEventListener('change', () => scheduleLoad(true));
 
-sortSelect.addEventListener('change', () => {
-    sortCards();
-    filterCards();
-});
-
-const resetBtn = document.querySelector('.btn-reset');
-if (resetBtn) {
-    resetBtn.addEventListener('click', () => {
-        genreCheckboxes.forEach(cb => cb.checked = false);
-        yearFromInput.value = '';
-        yearToInput.value = '';
-        ratingFromInput.value = '';
-        ratingToInput.value = '';
-        if (actorFilter) actorFilter.value = '';
-        searchInput.value = '';
-        sortSelect.value = 'default';
-        filterCards();
-        sortCards();
-    });
-}
-
-// Читаем параметр ?search= из URL
-const urlParams = new URLSearchParams(window.location.search);
-const searchFromUrl = urlParams.get('search');
-
-if (searchFromUrl && searchInput) {
-    searchInput.value = searchFromUrl;
-    setTimeout(filterCards, 500); // Ждём полсекунды, чтобы api.js успел загрузить фильмы
-}
-
-// ============================================
-// ПЕРЕХВАТ СОБЫТИЯ ОТ API.JS
-// ============================================
-document.addEventListener('moviesLoaded', () => {
-    // Как только api.js вставит карточки из базы, мы их подхватываем
-    allCards = Array.from(document.querySelectorAll('.movie-card'));
-    console.log('Фильтры готовы! Загружено карточек:', allCards.length);
-
-    // Если в URL был поиск, применяем его сразу после загрузки
-    if (searchFromUrl && searchInput) {
-        filterCards();
+    const resetBtn = document.querySelector('.btn-reset');
+    if (resetBtn) {
+        resetBtn.addEventListener('click', () => {
+            genreCheckboxes.forEach(cb => { cb.checked = false; });
+            if (yearFromInput) yearFromInput.value = '';
+            if (yearToInput) yearToInput.value = '';
+            if (ratingFromInput) ratingFromInput.value = '';
+            if (ratingToInput) ratingToInput.value = '';
+            if (searchInput) searchInput.value = '';
+            if (sortSelect) sortSelect.value = 'default';
+            currentPage = 1;
+            window.history.replaceState({}, '', window.location.pathname);
+            loadMovies();
+        });
     }
-});
+
+    loadMovies();
+}
