@@ -80,6 +80,10 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 init_db()
 
 
+# ФУНКЦИЯ СОЗДАНИЯ JWT
+# JWT — подписанный токен из трёх частей: заголовок, полезная нагрузка и подпись.
+# data содержит claims (например sub — id пользователя); exp добавляет срок действия.
+# Функция возвращает строку, которую фронтенд затем отправляет в Authorization: Bearer.
 def create_access_token(data: dict, expires_delta: timedelta | None = None) -> str:
     """Собрать JWT: копия data + поле exp, подпись SECRET_KEY."""
     to_encode = data.copy()  # не портим исходный dict
@@ -92,6 +96,10 @@ def create_access_token(data: dict, expires_delta: timedelta | None = None) -> s
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
 
+# ПРОВЕРКА АВТОРИЗАЦИИ ДЛЯ ЗАЩИЩЁННЫХ МАРШРУТОВ
+# Depends(security) просит FastAPI извлечь Bearer-токен из HTTP-заголовка.
+# Проверяем не только криптографическую подпись и срок действия, но и наличие
+# пользователя в SQLite, а также token_version. Это позволяет отзывать старые токены.
 def get_current_user(credentials: HTTPAuthorizationCredentials | None = Depends(security)):
     """
     Зависимость FastAPI: достать пользователя из Bearer-токена.
@@ -144,11 +152,15 @@ def get_current_user(credentials: HTTPAuthorizationCredentials | None = Depends(
         )
 
 
+# Единый формат email нужен, чтобы User@Example.com и user@example.com
+# считались одним адресом и не обходили проверку уникальности.
 def normalize_email(email: str) -> str:
     """Обрезать пробелы и привести email к нижнему регистру (единый вид в БД)."""
     return (email or "").strip().lower()
 
 
+# Серверная проверка обязательна даже при наличии проверки в браузере:
+# клиентскую проверку можно обойти, отправив запрос напрямую.
 def validate_password(password: str) -> None:
     """Пароль короче 6 символов — 400 (требование по ТЗ)."""
     if not password or len(password) < 6:
@@ -165,6 +177,9 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 app.mount("/images", StaticFiles(directory=os.path.join(BASE_DIR, "images")), name="images")
 
 
+# HTTP-МАРШРУТЫ ДЛЯ СТРАНИЦ И СТАТИЧЕСКИХ ФАЙЛОВ
+# GET получает содержимое; HEAD запрашивает только заголовки без тела ответа.
+# FileResponse передаёт файл браузеру, не встраивая его содержимое в Python-код.
 @app.api_route("/", methods=["GET", "HEAD"])
 def read_index():
     """Главная страница сайта."""
@@ -204,6 +219,8 @@ def read_catalogjs():
     return FileResponse(os.path.join(BASE_DIR, "catalog.js"))
 
 
+# ПУБЛИЧНАЯ КОНФИГУРАЦИЯ ФРОНТЕНДА
+# Отдаём только ключ Яндекс.Карт. Секреты JWT и OMDb здесь намеренно не выдаются.
 @app.get("/api/config")
 def get_public_config():
     """Публичные настройки для фронта (ключ карт без секретов в HTML)."""
@@ -212,6 +229,10 @@ def get_public_config():
     }
 
 
+# API КАТАЛОГА: ФИЛЬТРАЦИЯ + СОРТИРОВКА + ПАГИНАЦИЯ
+# Query описывает параметры URL. ge/le задают допустимые границы чисел.
+# SQL WHERE и параметры строятся отдельно: значения передаются через ?,
+# а не вставляются в SQL строкой. Это защищает значения фильтров от SQL-инъекций.
 @app.get("/api/movies")
 def get_movies(
     search: Optional[str] = Query(None),       # поиск по title / title_en / description
@@ -295,6 +316,9 @@ def get_movies(
     }
 
 
+# API ОДНОГО ФИЛЬМА
+# {movie_id} — path-параметр из URL. FastAPI преобразует его в int и проверяет тип.
+# Если строки с таким id нет, возвращаем HTTP 404, а не пустой успешный ответ.
 @app.get("/api/movies/{movie_id}")
 def get_movie(movie_id: int):
     """Один фильм по числовому id (страница movie.html?id=...)."""
@@ -308,6 +332,10 @@ def get_movie(movie_id: int):
     return dict(movie)
 
 
+# ПРОКСИ РЕЙТИНГА OMDb
+# Браузер обращается к нашему серверу, а сервер — к внешнему OMDb.
+# API-ключ хранится только в окружении backend и не попадает в JavaScript.
+# async/await и httpx.AsyncClient позволяют выполнять сетевой запрос асинхронно.
 @app.get("/api/omdb-rating")
 async def omdb_rating(title: str = Query(..., min_length=1)):
     """
@@ -339,6 +367,10 @@ async def omdb_rating(title: str = Query(..., min_length=1)):
     }
 
 
+# РЕГИСТРАЦИЯ НОВОГО ПОЛЬЗОВАТЕЛЯ
+# Form(...) означает, что поля приходят как form-data, а не JSON.
+# Перед записью нормализуем email, проверяем имя и пароль, затем хешируем пароль bcrypt.
+# В БД записываем password_hash: исходный пароль не сохраняется.
 @app.post("/api/register")
 def register(name: str = Form(...), email: str = Form(...), password: str = Form(...)):
     """Регистрация: нормализуем email, проверяем пароль, пишем bcrypt-хеш."""
@@ -375,6 +407,9 @@ def register(name: str = Form(...), email: str = Form(...), password: str = Form
     return {"message": "Регистрация успешна!"}
 
 
+# АУТЕНТИФИКАЦИЯ (ВХОД)
+# Ищем пользователя по нормализованному email и сверяем пароль с bcrypt-хешем.
+# При успехе выдаём JWT. Поле sub идентифицирует пользователя, tv позволяет отзывать токены.
 @app.post("/api/login")
 def login(email: str = Form(...), password: str = Form(...)):
     """Вход: проверка хеша и выдача JWT с текущим token_version."""
@@ -413,6 +448,10 @@ def login(email: str = Form(...), password: str = Form(...)):
     }
 
 
+# СМЕНА ПАРОЛЯ И ОТЗЫВ ПРЕДЫДУЩИХ СЕССИЙ
+# Depends(get_current_user) запрещает менять пароль анонимно.
+# После проверки старого пароля создаём новый bcrypt-хеш и увеличиваем token_version.
+# Все ранее выданные JWT сохраняют старую версию и перестают проходить get_current_user.
 @app.post("/api/change-password")
 def change_password(
     current_password: str = Form(...),
@@ -463,12 +502,17 @@ def change_password(
     }
 
 
+# ПРОВЕРКА ТЕКУЩЕЙ СЕССИИ
+# Сам маршрут короткий: основная проверка уже выполнена зависимостью get_current_user.
 @app.get("/api/me")
 def get_me(current_user: dict = Depends(get_current_user)):
     """Текущий пользователь по валидному JWT (проверка «я ещё залогинен»)."""
     return {"id": current_user["id"], "name": current_user["name"]}
 
 
+# ДОБАВЛЕНИЕ В ИЗБРАННОЕ
+# user_id берём из проверенного токена, а не доверяем id, присланному браузером.
+# Составной ключ таблицы favorites не допускает повторную пару пользователь/фильм.
 @app.post("/api/favorites")
 def add_to_favorites(
     movie_id: int = Form(...),
@@ -494,6 +538,9 @@ def add_to_favorites(
         conn.close()
 
 
+# ПОЛУЧЕНИЕ ИЗБРАННОГО ПОЛЬЗОВАТЕЛЯ
+# JOIN соединяет favorites с movies: в ответе возвращаются полные данные фильмов,
+# но только тех, чьи связи в favorites принадлежат текущему авторизованному user_id.
 @app.get("/api/favorites")
 def get_favorites(current_user: dict = Depends(get_current_user)):
     """Список фильмов из избранного с полями из movies."""
@@ -514,6 +561,9 @@ def get_favorites(current_user: dict = Depends(get_current_user)):
     return favorites
 
 
+# УДАЛЕНИЕ ИЗ ИЗБРАННОГО
+# Удаляем только запись с одновременно совпавшими user_id и movie_id.
+# Это не удаляет сам фильм из каталога, только связь с конкретным пользователем.
 @app.delete("/api/favorites")
 def remove_from_favorites(
     movie_id: int,
