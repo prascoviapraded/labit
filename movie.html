@@ -1,3 +1,4 @@
+<!-- Шаблон страницы одного фильма. api.js заполняет элементы с id, movie.js загружает рейтинг. -->
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -25,6 +26,7 @@
     </header>
 
     <main class="main-content">
+        <!-- Верхняя часть: постер, название, метаданные, рейтинг и действие с избранным. -->
         <section class="movie-hero">
             <div class="movie-hero-bg" id="movie-bg"></div>
             <div class="container movie-hero-inner">
@@ -52,6 +54,7 @@
             </div>
         </section>
 
+        <!-- Нижняя часть: описание и таблица характеристик выбранного фильма. -->
         <section class="container movie-body">
             <div class="movie-body-grid">
                 <div class="movie-description">
@@ -88,6 +91,7 @@
             </div>
         </div>
     </footer>
+    <!-- api.js должен выполниться первым: он публикует movieDataLoaded после получения фильма. -->
     <script src="api.js"></script>
     <script src="movie.js"></script>
 </body>
