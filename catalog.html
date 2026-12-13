@@ -1,3 +1,5 @@
+<!-- Страница каталога: catalog.js связывает элементы управления с API и динамически
+     создаёт карточки фильмов и кнопки пагинации. -->
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -29,6 +31,7 @@
     <main class="main-content container catalog-page">
         <h1>Каталог фильмов</h1>
 
+        <!-- Панель поиска и сортировки. Значения элементов считывает catalog.js. -->
         <div class="catalog-toolbar">
             <div class="catalog-search">
                 <input type="text" placeholder="Поиск фильмов в каталоге..." class="catalog-search-input" id="search-input">
@@ -45,6 +48,7 @@
         </div>
 
         <div class="catalog-layout">
+            <!-- Боковая панель фильтров. Значения жанров должны совпадать с жанрами в БД. -->
             <aside class="filters">
                 <h3>Жанры</h3>
                 <ul class="filter-list">
@@ -73,6 +77,7 @@
             </aside>
 
             <div>
+                <!-- Пустой контейнер: карточки появятся после ответа GET /api/movies. -->
                 <div class="catalog-grid"></div>
                 <div id="catalog-pagination" style="display:flex;justify-content:center;align-items:center;margin-top:24px;gap:8px;"></div>
             </div>
@@ -98,6 +103,7 @@
         </div>
     </footer>
 
+    <!-- Сначала общий скрипт, затем скрипт каталога, который работает с его DOM. -->
     <script src="api.js"></script>
     <script src="catalog.js"></script>
 </body>
