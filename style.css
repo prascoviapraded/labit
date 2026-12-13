@@ -11,10 +11,23 @@
    - футер
    - @media (max-width: 768px) — узкие экраны
    JS почти не добавляет классы (кроме .is-open у .account-menu).
+   =============================================================================
+   Как читать CSS:
+   selector выбирает HTML-элементы, а блок { ... } задаёт им свойства.
+   Свойства внутри одного правила разделяются точкой с запятой.
+   Точка перед именем (.header) означает CSS-класс; # означает id;
+   пробел между селекторами означает вложенность (например .nav a — ссылки внутри nav).
+   Двоеточие :hover задаёт состояние при наведении мыши.
+   Несколько селекторов через запятую получают один общий набор правил.
+   Последнее правило @media применяется только при ширине окна до указанного значения.
    ============================================================================= */
 
+/* Универсальный сброс: убираем браузерные отступы и включаем предсказуемую модель размеров.
+   border-box включает padding и border внутрь указанной ширины/высоты элемента. */
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
+/* Базовая типографика и каркас страницы. Flex-колонка помогает прижимать footer вниз,
+   если содержимого мало; min-height:100vh равен минимум высоте окна браузера. */
 body {
     font-family: Arial, sans-serif;
     background-color: #f4f6f8;
@@ -26,11 +39,13 @@ body {
     overflow-x: hidden;
 }
 
+/* Ссылки по умолчанию не подчёркнуты и наследуют цвет родительского элемента. */
 a { text-decoration: none; color: inherit; }
 
+/* Общий центрирующий контейнер с максимальной шириной и боковыми внутренними отступами. */
 .container { max-width: 1200px; margin: 0 auto; padding: 0 40px; }
 
-/* --- Шапка --- */
+/* ШАПКА: flex-раскладка выравнивает логотип, навигацию и кнопки в одну строку. */
 .header { background-color: black; color: white; padding: 5px 0; width: 100%; }
 .header-container { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
 .logo { font-size: 24px; font-weight: bold; color: #fff; }
@@ -47,7 +62,8 @@ a { text-decoration: none; color: inherit; }
 .btn-register { background-color: gray; color: #fff; border: none; }
 .btn-register:hover { background-color: #2980b9; }
 
-/* --- Меню аккаунта (api.js) --- */
+/* МЕНЮ АККАУНТА: классы создаются в api.js. is-open добавляется при клике.
+   position:absolute у выпадающего списка позиционирует его относительно .account-menu. */
 .account-menu { position: relative; display: inline-block; }
 .account-menu-btn {
     display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px;
@@ -79,10 +95,11 @@ a { text-decoration: none; color: inherit; }
 .account-dropdown-logout { color: #c0392b; margin-top: 2px; border-top: 1px solid #eee; }
 .account-dropdown-logout:hover { background: #fdecea; color: #922b21; }
 
+/* Основная область растёт, занимая свободное место между шапкой и футером. */
 .main-content { flex: 1; padding-top: 40px; padding-bottom: 40px; }
 .catalog-page { width: 100%; }
 
-/* --- Футер --- */
+/* ФУТЕР: сетка из трёх колонок на широком экране. margin-top:auto прижимает его вниз. */
 .footer { background: #2c3e50; color: #ecf0f1; padding: 40px 0 25px; margin-top: auto; }
 .footer-container { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 40px; }
 .footer-brand { font-size: 20px; font-weight: bold; color: #fff; margin-bottom: 8px; }
@@ -92,7 +109,8 @@ a { text-decoration: none; color: inherit; }
 .footer-contacts a { color: #3498db; text-decoration: none; }
 .footer-copy { text-align: right; color: #95a5a6; font-size: 13px; }
 
-/* --- Главная / hero --- */
+/* ГЛАВНАЯ: hero — большой баннер. linear-gradient затемняет фоновое изображение,
+   чтобы белый текст оставался читаемым. background-size:cover заполняет блок картинкой. */
 .hero-section {
     background: linear-gradient(rgba(0,0,0,0.6), rgba(0,0,0,0.6)), url('images/hero-bg.jpg') no-repeat center center/cover;
     color: white; padding: 80px 20px; text-align: center; border-radius: 8px; margin-bottom: 40px;
@@ -104,7 +122,8 @@ a { text-decoration: none; color: inherit; }
 .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
 .see-all { color: #3498db; font-weight: bold; }
 
-/* --- Карточки фильмов --- */
+/* КАРТОЧКИ: CSS Grid автоматически подбирает количество колонок.
+   minmax задаёт минимальную ширину карточки и разрешает колонке растягиваться. */
 .movie-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 20px; }
 .movie-card {
     background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.08);
@@ -117,7 +136,8 @@ a { text-decoration: none; color: inherit; }
 .movie-card .year { font-size: 14px; color: #777; padding: 0 10px; }
 .movie-card .rating { font-size: 14px; color: #f1c40f; font-weight: bold; padding: 0 10px 10px; }
 
-/* --- Каталог --- */
+/* КАТАЛОГ: две колонки — фильтры фиксированной ширины и область карточек.
+   Внутренняя сетка каталога отдельно подбирает число карточек по доступной ширине. */
 .catalog-layout { display: grid; grid-template-columns: 260px 1fr; gap: 30px; margin-top: 20px; width: 100%; }
 .filters { background: #fff; padding: 25px; border-radius: 10px; height: fit-content; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
 .filters h3 { font-size: 15px; margin: 20px 0 12px; color: #2c3e50; font-weight: bold; text-transform: uppercase; }
@@ -135,7 +155,8 @@ a { text-decoration: none; color: inherit; }
 .sort-select { padding: 10px 35px 10px 15px; border: 1px solid #ddd; border-radius: 10px; font-size: 14px; background: #fff; cursor: pointer; font-family: inherit; }
 .no-results { grid-column: 1 / -1; text-align: center; padding: 80px 20px; color: #999; }
 
-/* --- Auth --- */
+/* ФОРМЫ АВТОРИЗАЦИИ: ограничиваем ширину карточки формы и центрируем её.
+   .password-wrap нужен для позиционирования кнопки-глаза поверх поля пароля. */
 .auth-container { display: flex; justify-content: center; padding: 60px 20px; }
 .auth-box { background: #fff; width: 100%; max-width: 440px; padding: 45px 40px; border-radius: 16px; box-shadow: 0 10px 40px rgba(0,0,0,0.08); }
 .auth-title { font-size: 28px; font-weight: bold; color: #2c3e50; margin-bottom: 8px; text-align: center; }
@@ -149,7 +170,8 @@ a { text-decoration: none; color: inherit; }
 .auth-switch { text-align: center; margin-top: 20px; font-size: 14px; color: #777; }
 .auth-switch a { color: #3498db; font-weight: bold; text-decoration: none; }
 
-/* --- Страница фильма --- */
+/* СТРАНИЦА ФИЛЬМА: верхний блок с постером и информацией использует flex,
+   а нижний блок описания и характеристик — CSS Grid с колонками 2:1. */
 .movie-hero { position: relative; background: #2c3e50; color: #fff; padding: 60px 0; margin-bottom: 40px; }
 .movie-hero-inner { position: relative; z-index: 1; display: flex; gap: 40px; }
 .movie-poster { flex-shrink: 0; max-width: 300px; width: 100%; }
@@ -167,13 +189,15 @@ a { text-decoration: none; color: inherit; }
 .details-table td { padding: 10px 0; font-size: 14px; }
 .details-table td:first-child { color: #999; width: 40%; }
 
+/* Карта: фиксированная высота нужна API Яндекса, чтобы он мог рассчитать область отображения. */
 .yandex-map { width: 100%; height: 400px; border-radius: 12px; background: #ddd; }
 .success-message { margin-top: 20px; padding: 15px; background: #d4edda; color: #155724; border-radius: 8px; font-size: 14px; text-align: center; display: none; }
 .auth-form input.error, .password-wrap input.error { border-color: #e74c3c !important; }
 .error-message { color: #e74c3c; font-size: 13px; }
 #change-password-msg { margin-top: 16px; padding: 14px 16px; border-radius: 8px; font-size: 14px; text-align: center; display: none; }
 
-/* Узкие экраны */
+/* АДАПТИВНОСТЬ: при ширине окна до 768px колонки превращаются в одну,
+   чтобы содержимое не сжималось до нечитаемого размера на телефонах. */
 @media (max-width: 768px) {
     .account-menu-label { display: none; }
     .account-menu-name { max-width: 90px; }
