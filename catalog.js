@@ -30,6 +30,9 @@ let debounceTimer = null;
 let loading = false;
 
 /** Прочитать фильтры из ?search=&genre=&sort=&page= в контролы формы */
+# ВОССТАНОВЛЕНИЕ СОСТОЯНИЯ ИЗ URL
+# URLSearchParams разбирает часть адреса после ?. Благодаря этому ссылку на каталог
+# с фильтрами можно скопировать или обновить страницу, не потеряв выбранные параметры.
 function readFiltersFromUrl() {
     const p = new URLSearchParams(window.location.search);
     if (searchInput && p.has('search')) searchInput.value = p.get('search') || '';
@@ -44,6 +47,9 @@ function readFiltersFromUrl() {
 }
 
 /** Записать фильтры в URL без перезагрузки (history.replaceState) */
+# СОХРАНЕНИЕ ТЕКУЩИХ ФИЛЬТРОВ В АДРЕСЕ
+# replaceState меняет адрес без полной перезагрузки документа и не добавляет запись истории.
+# Пустые значения не записываем, чтобы URL оставался коротким.
 function writeFiltersToUrl() {
     const p = new URLSearchParams();
     const search = searchInput ? searchInput.value.trim() : '';
@@ -63,6 +69,9 @@ function writeFiltersToUrl() {
 }
 
 /** Query-string для GET /api/movies */
+# ПОДГОТОВКА ПАРАМЕТРОВ ЗАПРОСА К BACKEND
+# Формируем query string в том же формате, который ожидает GET /api/movies.
+# per_page=12 задаёт размер одной страницы, page — текущий номер.
 function buildQuery() {
     const p = new URLSearchParams();
     const search = searchInput ? searchInput.value.trim() : '';
@@ -80,6 +89,9 @@ function buildQuery() {
 }
 
 /** Отрисовка карточек; textContent — без XSS */
+# ОТРИСОВКА ПОЛУЧЕННЫХ ФИЛЬМОВ
+# Функция не обращается к серверу: она получает готовый массив items и строит DOM.
+# Создание элементов и присваивание textContent безопаснее вставки данных через innerHTML.
 function renderCards(items) {
     if (!catalogGrid) return;
     catalogGrid.textContent = '';
@@ -113,6 +125,9 @@ function renderCards(items) {
 }
 
 /** Пагинация: назад / вперёд */
+# ПОСТРОЕНИЕ ЭЛЕМЕНТОВ ПЕРЕКЛЮЧЕНИЯ СТРАНИЦ
+# Кнопки блокируются на первой и последней страницах. Нажатие меняет currentPage
+# и вызывает loadMovies(), чтобы запросить у сервера другой фрагмент каталога.
 function renderPagination() {
     if (!paginationEl) return;
     paginationEl.textContent = '';
@@ -136,6 +151,10 @@ function renderPagination() {
 }
 
 /** Загрузка с сервера; sort=default → ORDER BY id ASC */
+# ГЛАВНАЯ ФУНКЦИЯ ЗАГРУЗКИ КАТАЛОГА
+# async позволяет использовать await для fetch и чтения JSON.
+# Флаг loading предотвращает одновременные одинаковые запросы; finally гарантирует,
+# что флаг будет сброшен и после успешного ответа, и после ошибки.
 async function loadMovies() {
     if (!catalogGrid || loading) return;
     loading = true;
@@ -162,12 +181,18 @@ async function loadMovies() {
 }
 
 /** Debounce 300 мс */
+# ОТЛОЖЕННЫЙ ЗАПУСК ЗАГРУЗКИ (DEBOUNCE)
+# При наборе текста событие input возникает на каждую клавишу. Таймер ждёт 300 мс
+# тишины и только затем запускает запрос, чтобы не отправлять запрос на каждую букву.
 function scheduleLoad(resetPage = true) {
     if (resetPage) currentPage = 1;
     clearTimeout(debounceTimer);
     debounceTimer = setTimeout(loadMovies, 300);
 }
 
+# ПОДКЛЮЧЕНИЕ ОБРАБОТЧИКОВ ТОЛЬКО НА СТРАНИЦЕ КАТАЛОГА
+# Проверка catalogGrid нужна потому, что общий проект может подключать скрипты
+# на разных HTML-страницах. Без неё код пытался бы работать с отсутствующим DOM.
 if (catalogGrid) {
     readFiltersFromUrl();
     genreCheckboxes.forEach(cb => cb.addEventListener('change', () => scheduleLoad(true)));
