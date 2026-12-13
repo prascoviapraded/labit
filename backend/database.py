@@ -1,30 +1,60 @@
+# -*- coding: utf-8 -*-
+"""
+backend/database.py
+--------------------
+Работа с SQLite: путь к файлу БД, подключение, создание таблиц, начальные фильмы.
+Вызывается из backend/main.py при старте приложения (init_db).
+"""
+
+# Стандартная библиотека: пути к файлам на диске
 import os
+# Драйвер встроенной БД SQLite
 import sqlite3
 
-# Путь к БД всегда относительно файла database.py (папка backend/),
-# а не текущей рабочей директории запуска.
+# ---------------------------------------------------------------------------
+# Путь к файлу movies.db
+# ---------------------------------------------------------------------------
+# Папка, где лежит ЭТОТ файл (всегда .../backend), независимо от cwd при запуске
 _BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+# Путь по умолчанию: backend/movies.db рядом с database.py
 _DEFAULT_DB = os.path.join(_BASE_DIR, "movies.db")
+# Можно переопределить переменной окружения DATABASE_URL; иначе берём _DEFAULT_DB
 DATABASE_URL = os.getenv("DATABASE_URL") or _DEFAULT_DB
 
-# Если указан относительный путь — считаем его от backend/
+# Если путь относительный (не начинается с / или диска) — считаем его от backend/
 if DATABASE_URL and not os.path.isabs(DATABASE_URL):
+    # Склеиваем backend/ + относительный путь → один абсолютный путь к файлу БД
     DATABASE_URL = os.path.join(_BASE_DIR, DATABASE_URL)
 
 
 def get_db():
-    """Подключение к SQLite с поддержкой внешних ключей."""
+    """
+    Открыть соединение с SQLite.
+    row_factory=Row — строки как словари: row["title"] вместо row[0].
+    PRAGMA foreign_keys=ON — включить внешние ключи (иначе SQLite их игнорирует).
+    """
+    # Создаём (или открываем) файл БД по DATABASE_URL
     conn = sqlite3.connect(DATABASE_URL)
+    # Доступ к колонкам по имени
     conn.row_factory = sqlite3.Row
+    # Без этого ON DELETE CASCADE и FOREIGN KEY не работают
     conn.execute("PRAGMA foreign_keys = ON")
+    # Возвращаем живое соединение вызывающему коду (его нужно потом close())
     return conn
 
 
 def init_db():
-    """Создаём таблицы и наполняем их данными при первом запуске."""
+    """
+    Создать таблицы, если их ещё нет, и один раз заполнить каталог фильмов.
+    Вызывается при импорте/старте main.py.
+    """
+    # Получаем соединение
     conn = get_db()
+    # Курсор для SQL-команд
     cursor = conn.cursor()
 
+    # ----- Таблица пользователей -----
+    # id — автоинкремент; email уникален; password_hash — bcrypt; token_version — инвалидация JWT
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS users (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -35,14 +65,17 @@ def init_db():
     )
     """)
 
-    # Миграция: добавить token_version, если таблица уже была без него
-    cursor.execute("PRAGMA table_info(users)")
-    columns = {row["name"] for row in cursor.fetchall()}
+    # Миграция для старых БД, созданных до поля token_version
+    cursor.execute("PRAGMA table_info(users)")  # список колонок таблицы users
+    columns = {row["name"] for row in cursor.fetchall()}  # множество имён колонок
     if "token_version" not in columns:
+        # Добавляем колонку со значением 0 для всех существующих пользователей
         cursor.execute(
             "ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0"
         )
 
+    # ----- Таблица фильмов -----
+    # title_en нужен для запроса к OMDb (латиница); rating — свой рейтинг в каталоге
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS movies (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -56,6 +89,9 @@ def init_db():
     )
     """)
 
+    # ----- Избранное: связь пользователь ↔ фильм -----
+    # Составной PRIMARY KEY — один фильм один раз в списке у пользователя
+    # ON DELETE CASCADE — при удалении user/movie строки favorites тоже удаляются
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS favorites (
         user_id INTEGER,
@@ -66,10 +102,13 @@ def init_db():
     )
     """)
 
+    # Сохраняем создание таблиц на диск
     conn.commit()
 
+    # ----- Начальное наполнение каталога, только если таблица пустая -----
     cursor.execute("SELECT COUNT(*) FROM movies")
     if cursor.fetchone()[0] == 0:
+        # Кортежи: (русское название, английское, год, рейтинг, жанр, постер, описание)
         movies_data = [
             ("Дюна: Часть вторая", "Dune: Part Two", 2024, 8.2, "fantasy", "images/poster1.jpg",
              "Пол Атрейдес объединяется с фременами, чтобы отомстить заговорщикам, уничтожившим его семью, и предотвратить ужасное будущее."),
@@ -100,10 +139,13 @@ def init_db():
             ("Счастливые дни", "Happy Days", 1999, 7.6, "drama", "images/poster14.jpg",
              "Трогательная драма о поиске счастья в повседневной жизни."),
         ]
+        # Вставляем все строки одним пакетным запросом
         cursor.executemany(
             "INSERT INTO movies (title, title_en, year, rating, genre, poster, description) VALUES (?, ?, ?, ?, ?, ?, ?)",
             movies_data,
         )
+        # Фиксируем вставки фильмов
         conn.commit()
 
+    # Закрываем соединение после инициализации
     conn.close()
