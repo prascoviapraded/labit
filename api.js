@@ -5,16 +5,27 @@
 // =============================================================================
 
 // --- JWT / сессия (не HttpOnly-cookie; «Выйти» только чистит localStorage) ---
+# АВТОРИЗАЦИЯ В БРАУЗЕРЕ
+# localStorage — хранилище браузера, сохраняющее значения между перезагрузками.
+# access_token затем прикладывается к запросам к защищённым API-маршрутам.
 function getToken() {
   return localStorage.getItem('access_token');
 }
+# СОЗДАНИЕ HTTP-ЗАГОЛОВКОВ С ТОКЕНОМ
+# extra позволяет передать дополнительные заголовки; spread-копия не меняет исходный объект.
+# Bearer — стандартная схема передачи JWT в заголовке Authorization.
 function getAuthHeaders(extra = {}) {
   const token = getToken();
   const headers = { ...extra };
   if (token) headers['Authorization'] = `Bearer ${token}`;
   return headers;
 }
+# Это только проверка наличия токена в браузере, а не проверка его подлинности.
+# Реальную валидность токена всегда проверяет сервер.
 function isLoggedIn() { return !!getToken(); }
+# ЛОКАЛЬНЫЙ ВЫХОД
+# Удаляем токен и сохранённые сведения о пользователе, затем перезагружаем страницу.
+# Серверная запись пользователя при этом не удаляется.
 function logout() {
   localStorage.removeItem('access_token');
   localStorage.removeItem('user_id');
@@ -22,10 +33,15 @@ function logout() {
   window.location.reload();
 }
 // Безопасная подстановка текста (не innerHTML — защита от XSS)
+# БЕЗОПАСНОЕ ИЗМЕНЕНИЕ ТЕКСТА DOM-ЭЛЕМЕНТА
+# textContent отображает строку как текст, не интерпретируя её как HTML-разметку.
+# Это важно для данных, которые пришли с сервера или введены пользователем.
 function setText(el, text) {
   if (el) el.textContent = text == null ? '' : String(text);
 }
 
+# ИНИЦИАЛИЗАЦИЯ ШАПКИ ПОСЛЕ ПОСТРОЕНИЯ DOM
+# DOMContentLoaded означает, что HTML уже разобран браузером и элементы можно искать.
 // --- Шапка: меню «Аккаунт» или Войти/Регистрация ---
 document.addEventListener('DOMContentLoaded', () => {
   const headerActions = document.getElementById('header-actions');
@@ -104,6 +120,8 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 });
 
+# ПЕРЕКЛЮЧАТЕЛЬ ВИДИМОСТИ ПАРОЛЯ
+# Находит все кнопки .toggle-password на текущей странице и связывает каждую с полем рядом.
 // --- Глаз у полей пароля ---
 document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('.toggle-password').forEach(btn => {
@@ -116,6 +134,9 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 });
 
+# ОБРАБОТКА ФОРМ РЕГИСТРАЦИИ И АВТОРИЗАЦИИ
+# Один общий скрипт подключён к нескольким страницам, поэтому сначала проверяем,
+# существует ли нужная форма. На странице без формы соответствующий блок ничего не делает.
 // --- Регистрация и вход ---
 document.addEventListener('DOMContentLoaded', () => {
   function showError(input, span, msg) { if (input && span) { input.classList.add('error'); span.textContent = msg; } }
@@ -131,6 +152,7 @@ document.addEventListener('DOMContentLoaded', () => {
     element.style.marginTop = '10px';
     element.style.borderRadius = '5px';
   }
+  # РЕГИСТРАЦИЯ: получаем элементы формы по id, указанным в register.html.
   const regForm = document.getElementById('register-form');
   if (regForm) {
     const name = document.getElementById('reg-name');
@@ -160,6 +182,7 @@ document.addEventListener('DOMContentLoaded', () => {
       } catch (err) { showMessage(msgBox, 'Сервер недоступен', true); }
     });
   }
+  # ВХОД: аналогичная форма на login.html. Сервер вернёт JWT только после проверки пароля.
   const loginForm = document.getElementById('login-form');
   if (loginForm) {
     const email = document.getElementById('login-email');
@@ -193,6 +216,8 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 });
 
+# ЗАГРУЗКА СТРАНИЦЫ ОДНОГО ФИЛЬМА
+# id берётся из query-параметра URL, затем запрашивается JSON с сервера.
 // --- Страница фильма: ?id= → GET /api/movies/:id ---
 document.addEventListener('DOMContentLoaded', async () => {
   const titleEl = document.getElementById('movie-title');
@@ -239,6 +264,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 });
 
+# СТРАНИЦА ИЗБРАННОГО
+# Список персональный, поэтому серверный маршрут вызывается с Bearer-токеном.
 // --- Избранное (favorites.html) ---
 document.addEventListener('DOMContentLoaded', async () => {
   const favGrid = document.getElementById('favorites-grid');
@@ -257,6 +284,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     return;
   }
+  # Внутренняя функция повторной загрузки списка. Она также используется после удаления
+  # последней карточки, чтобы показать сообщение о пустом списке.
   async function loadFavorites() {
     try {
       const response = await fetch('/api/favorites', { headers: getAuthHeaders() });
@@ -320,6 +349,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   await loadFavorites();
 });
 
+# ДОБАВЛЕНИЕ И УДАЛЕНИЕ ФИЛЬМА СО СТРАНИЦЫ ФИЛЬМА
+# Класс кнопки отражает текущее состояние: btn-remove означает, что фильм уже в списке.
 // --- Кнопка избранного на movie.html (блокируется на время запроса) ---
 const favBtn = document.getElementById('add-to-favorites');
 if (favBtn) {
@@ -367,6 +398,9 @@ if (favBtn) {
   });
 }
 
+# ОТПРАВКА ФОРМЫ СМЕНЫ ПАРОЛЯ
+# Текущий пароль нужен серверу для подтверждения личности; новый пароль отправляется
+# вместе с JWT. После успеха сервер выдаёт новый токен, потому что старые отозваны.
 // --- Смена пароля: красное окошко ошибки, «Пароль изменён» при успехе ---
 document.addEventListener('DOMContentLoaded', () => {
   const form = document.getElementById('change-password-form');
