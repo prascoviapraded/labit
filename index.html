@@ -1,3 +1,5 @@
+<!-- Главная страница Absolute Cinema. HTML задаёт структуру, style.css внешний вид,
+     api.js общие функции аккаунта, а встроенный скрипт отдельно инициализирует карту. -->
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -9,6 +11,7 @@
 </head>
 <body>
 
+    <!-- Общая шапка сайта: логотип, навигация и контейнер, который заполняется api.js. -->
     <header class="header">
         <div class="container header-container">
             <a href="index.html" class="logotype">
@@ -91,6 +94,7 @@
         </section>
     </main>
 
+    <!-- Блок карты. Контейнер создаётся HTML, карта и метка добавляются JavaScript API Яндекса. -->
     <section class="map-section">
         <div class="container">
             <h2>Мы на карте</h2>
@@ -117,6 +121,7 @@
         </div>
     </footer>
 
+    <!-- Общие функции аккаунта подключаются перед кодом карты. -->
     <script src="api.js"></script>
     <script>
     (async function loadMap() {
