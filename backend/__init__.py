@@ -1,3 +1,4 @@
-# Пустой пакет Python: нужен, чтобы каталог backend/ считался модулем.
-# Благодаря этому работает импорт вида: from backend.database import get_db
-# и запуск uvicorn backend.main:app из корня проекта.
+# Этот файл делает каталог backend Python-пакетом.
+# Благодаря этому интерпретатор может импортировать backend.main и backend.database,
+# а Uvicorn может запустить объект приложения по адресу backend.main:app.
+# Отдельной исполняемой логики здесь нет.
