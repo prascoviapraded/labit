@@ -1,8 +1,9 @@
-fastapi
-uvicorn
-passlib==1.7.4
-bcrypt==4.0.1
-python-multipart
-python-dotenv
-python-jose[cryptography]
-httpx
+# Зависимости Python-бэкенда (ставить: pip install -r backend/requirements.txt)
+fastapi                 # веб-фреймворк: маршруты /api/..., раздача HTML
+uvicorn                 # ASGI-сервер, который реально слушает порт 8000
+passlib==1.7.4          # обёртка для хеширования паролей
+bcrypt==4.0.1           # алгоритм хеша паролей (совместимая версия с passlib)
+python-multipart        # разбор form-data (логин, регистрация, смена пароля)
+python-dotenv           # чтение переменных из backend/.env
+python-jose[cryptography]  # создание и проверка JWT (библиотека jose)
+httpx                   # HTTP-клиент для запроса рейтинга к OMDb с сервера
