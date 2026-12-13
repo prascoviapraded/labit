@@ -1,6 +1,10 @@
-// ==========================================
-// JWT / SESSION HELPERS
-// ==========================================
+// =============================================================================
+// api.js — общий клиентский скрипт сайта Absolute Cinema
+// JWT в localStorage, шапка «Аккаунт», формы, фильм, избранное, смена пароля
+// Подключается: <script src="api.js"></script>
+// =============================================================================
+
+// --- JWT / сессия (не HttpOnly-cookie; «Выйти» только чистит localStorage) ---
 function getToken() {
   return localStorage.getItem('access_token');
 }
@@ -17,10 +21,12 @@ function logout() {
   localStorage.removeItem('user_name');
   window.location.reload();
 }
+// Безопасная подстановка текста (не innerHTML — защита от XSS)
 function setText(el, text) {
   if (el) el.textContent = text == null ? '' : String(text);
 }
 
+// --- Шапка: меню «Аккаунт» или Войти/Регистрация ---
 document.addEventListener('DOMContentLoaded', () => {
   const headerActions = document.getElementById('header-actions');
   if (!headerActions) return;
@@ -30,63 +36,50 @@ document.addEventListener('DOMContentLoaded', () => {
   if (token && userName) {
     const menu = document.createElement('div');
     menu.className = 'account-menu';
-
     const trigger = document.createElement('button');
     trigger.type = 'button';
     trigger.className = 'account-menu-btn';
     trigger.setAttribute('aria-haspopup', 'true');
     trigger.setAttribute('aria-expanded', 'false');
-
     const label = document.createElement('span');
     label.className = 'account-menu-label';
     label.textContent = 'Аккаунт';
-
     const nameEl = document.createElement('span');
     nameEl.className = 'account-menu-name';
-    nameEl.textContent = userName;
-
+    nameEl.textContent = userName; // textContent, не innerHTML
     const chevron = document.createElement('span');
     chevron.className = 'account-menu-chevron';
     chevron.textContent = '▾';
-
     trigger.appendChild(label);
     trigger.appendChild(nameEl);
     trigger.appendChild(chevron);
-
     const dropdown = document.createElement('div');
     dropdown.className = 'account-dropdown';
     dropdown.setAttribute('role', 'menu');
-
     const changeLink = document.createElement('a');
     changeLink.href = 'change-password.html';
     changeLink.className = 'account-dropdown-item';
     changeLink.setAttribute('role', 'menuitem');
     changeLink.textContent = 'Изменить пароль';
-
     const logoutBtn = document.createElement('button');
     logoutBtn.type = 'button';
     logoutBtn.className = 'account-dropdown-item account-dropdown-logout';
     logoutBtn.setAttribute('role', 'menuitem');
     logoutBtn.textContent = 'Выйти';
     logoutBtn.addEventListener('click', logout);
-
     dropdown.appendChild(changeLink);
     dropdown.appendChild(logoutBtn);
-
     menu.appendChild(trigger);
     menu.appendChild(dropdown);
     headerActions.appendChild(menu);
-
     const setOpen = (open) => {
       menu.classList.toggle('is-open', open);
       trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
     };
-
     trigger.addEventListener('click', (e) => {
       e.stopPropagation();
       setOpen(!menu.classList.contains('is-open'));
     });
-
     document.addEventListener('click', () => setOpen(false));
     menu.addEventListener('click', (e) => e.stopPropagation());
   } else {
@@ -105,12 +98,13 @@ document.addEventListener('DOMContentLoaded', () => {
     headerActions.appendChild(loginLink);
     headerActions.appendChild(regLink);
   }
-
+  // Страница смены пароля — только для вошедших
   if (document.getElementById('change-password-form') && !isLoggedIn()) {
     window.location.href = 'login.html';
   }
 });
 
+// --- Глаз у полей пароля ---
 document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('.toggle-password').forEach(btn => {
     btn.addEventListener('click', function () {
@@ -122,6 +116,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 });
 
+// --- Регистрация и вход ---
 document.addEventListener('DOMContentLoaded', () => {
   function showError(input, span, msg) { if (input && span) { input.classList.add('error'); span.textContent = msg; } }
   function clearError(input, span) { if (input && span) { input.classList.remove('error'); span.textContent = ''; } }
@@ -198,6 +193,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 });
 
+// --- Страница фильма: ?id= → GET /api/movies/:id ---
 document.addEventListener('DOMContentLoaded', async () => {
   const titleEl = document.getElementById('movie-title');
   if (!titleEl) return;
@@ -232,6 +228,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         } catch (e) { console.error(e); }
       }
     }
+    // title_en для OMDb; rating из своей БД — fallback в movie.js
     window.currentMovieTitle = movie.title_en || movie.title;
     window.currentMovieDbRating = movie.rating;
     document.dispatchEvent(new Event('movieDataLoaded'));
@@ -242,6 +239,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 });
 
+// --- Избранное (favorites.html) ---
 document.addEventListener('DOMContentLoaded', async () => {
   const favGrid = document.getElementById('favorites-grid');
   if (!favGrid) return;
@@ -322,6 +320,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   await loadFavorites();
 });
 
+// --- Кнопка избранного на movie.html (блокируется на время запроса) ---
 const favBtn = document.getElementById('add-to-favorites');
 if (favBtn) {
   favBtn.addEventListener('click', async () => {
@@ -368,11 +367,11 @@ if (favBtn) {
   });
 }
 
+// --- Смена пароля: красное окошко ошибки, «Пароль изменён» при успехе ---
 document.addEventListener('DOMContentLoaded', () => {
   const form = document.getElementById('change-password-form');
   if (!form) return;
   const msgBox = document.getElementById('change-password-msg');
-
   function showPwdMsg(text, isError) {
     if (!msgBox) return;
     msgBox.style.display = 'block';
@@ -387,24 +386,14 @@ document.addEventListener('DOMContentLoaded', () => {
       msgBox.style.border = '1px solid #c3e6cb';
     }
   }
-
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!isLoggedIn()) {
-      showPwdMsg('Нужно войти в аккаунт', true);
-      return;
-    }
+    if (!isLoggedIn()) { showPwdMsg('Нужно войти в аккаунт', true); return; }
     const current = document.getElementById('current-password');
     const next = document.getElementById('new-password');
     const next2 = document.getElementById('new-password2');
-    if (!next || next.value.length < 6) {
-      showPwdMsg('Новый пароль должен быть не короче 6 символов', true);
-      return;
-    }
-    if (!next2 || next.value !== next2.value) {
-      showPwdMsg('Пароли не совпадают', true);
-      return;
-    }
+    if (!next || next.value.length < 6) { showPwdMsg('Новый пароль должен быть не короче 6 символов', true); return; }
+    if (!next2 || next.value !== next2.value) { showPwdMsg('Пароли не совпадают', true); return; }
     const formData = new FormData();
     formData.append('current_password', current ? current.value : '');
     formData.append('new_password', next.value);
