@@ -116,6 +116,8 @@ def get_current_user(credentials: HTTPAuthorizationCredentials | None = Depends(
     token = credentials.credentials  # сама строка JWT
     try:
         # Декодируем и проверяем подпись + exp
+        # decode проверяет подпись токена и стандартный claim exp (срок действия).
+        # При ошибке библиотека выбрасывает JWTError, обработанный ниже как HTTP 401.
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
         user_id: int | None = payload.get("sub")  # id пользователя (строкой в JWT)
         name: str | None = payload.get("name")
@@ -249,6 +251,8 @@ def get_movies(
     conn = get_db()
     cursor = conn.cursor()
 
+    # WHERE собирается из фиксированных SQL-фрагментов, а пользовательские значения
+    # передаются отдельно через params. Это принципиально для защиты от SQL-инъекций.
     where = []   # куски SQL после WHERE
     params: list = []  # значения для плейсхолдеров ?
 
@@ -285,6 +289,8 @@ def get_movies(
     where_sql = (" WHERE " + " AND ".join(where)) if where else ""
 
     # Сортировка; default = исходный порядок по id (важно для кнопки «Сброс»)
+    # Клиент передаёт короткий ключ сортировки, а сервер выбирает один из заранее
+    # разрешённых SQL-фрагментов. Произвольный текст из URL в ORDER BY не вставляется.
     order_map = {
         "rating-desc": "rating DESC, id ASC",
         "rating-asc": "rating ASC, id ASC",
@@ -298,6 +304,8 @@ def get_movies(
     cursor.execute(f"SELECT COUNT(*) FROM movies{where_sql}", params)
     total = cursor.fetchone()[0]
 
+    # OFFSET — число записей, которые нужно пропустить перед текущей страницей.
+    # При per_page=12 страница 1 начинается с нулевого смещения, страница 2 — с 12.
     offset = (page - 1) * per_page  # сдвиг для LIMIT/OFFSET
     cursor.execute(
         f"SELECT * FROM movies{where_sql} ORDER BY {order_sql} LIMIT ? OFFSET ?",
@@ -388,6 +396,8 @@ def register(name: str = Form(...), email: str = Form(...), password: str = Form
         conn.close()
         raise HTTPException(status_code=400, detail="Пользователь с таким email уже существует")
 
+    # hash запускает bcrypt и возвращает хеш с солью и параметрами алгоритма.
+    # В таблицу users попадает только хеш, исходный пароль не сохраняется.
     password_hash = pwd_context.hash(password)  # необратимый хеш
 
     try:
@@ -427,6 +437,8 @@ def login(email: str = Form(...), password: str = Form(...)):
 
     if not user:
         raise HTTPException(status_code=401, detail="Неверный email или пароль")
+    # verify проверяет введённый пароль относительно сохранённого bcrypt-хеша.
+    # Сервер не расшифровывает хеш, потому что хеширование пароля необратимо.
     if not pwd_context.verify(password, user["password_hash"]):
         raise HTTPException(status_code=401, detail="Неверный email или пароль")
 
