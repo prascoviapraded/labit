@@ -139,9 +139,14 @@ document.addEventListener('DOMContentLoaded', () => {
 # существует ли нужная форма. На странице без формы соответствующий блок ничего не делает.
 // --- Регистрация и вход ---
 document.addEventListener('DOMContentLoaded', () => {
+  // showError помечает поле классом error и показывает сообщение в соседнем span.
+  // Проверка input и span защищает от обращения к отсутствующим элементам.
   function showError(input, span, msg) { if (input && span) { input.classList.add('error'); span.textContent = msg; } }
+  // Снимает визуальную ошибку и очищает текст подсказки после успешной проверки.
   function clearError(input, span) { if (input && span) { input.classList.remove('error'); span.textContent = ''; } }
+  // Базовая проверка синтаксиса email. Она не доказывает, что ящик существует.
   const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  // Показывает сообщение под формой. isError переключает цветовую схему ошибки/успеха.
   function showMessage(element, text, isError = false) {
     if (!element) return;
     element.textContent = text;
@@ -164,9 +169,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const errPass = document.getElementById('error-reg-password');
     const errPass2 = document.getElementById('error-reg-password2');
     const msgBox = document.getElementById('register-success');
+    // Каждая check-функция возвращает true/false, чтобы submit знал, можно ли отправлять форму.
+    // trim убирает пробелы по краям имени.
     const checkName = () => { if (name.value.trim().length < 2) { showError(name, errName, 'Имя должно быть не короче 2 символов'); return false; } clearError(name, errName); return true; };
     const checkEmail = () => { if (!emailPattern.test(email.value.trim())) { showError(email, errEmail, 'Введите корректный email'); return false; } clearError(email, errEmail); return true; };
     const checkPass = () => { if (pass.value.length < 6) { showError(pass, errPass, 'Пароль должен быть не короче 6 символов'); return false; } clearError(pass, errPass); return true; };
+    // Повторный пароль сравнивается с первым посимвольно, чтобы исключить опечатку.
     const checkPass2 = () => { if (pass2.value !== pass.value) { showError(pass2, errPass2, 'Пароли не совпадают'); return false; } clearError(pass2, errPass2); return true; };
     regForm.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -406,6 +414,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const form = document.getElementById('change-password-form');
   if (!form) return;
   const msgBox = document.getElementById('change-password-msg');
+  // Отдельный вариант сообщения для формы смены пароля: меняет фон, текст и рамку.
   function showPwdMsg(text, isError) {
     if (!msgBox) return;
     msgBox.style.display = 'block';
