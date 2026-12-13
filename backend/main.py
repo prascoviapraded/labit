@@ -1,37 +1,70 @@
-from fastapi import FastAPI, Form, HTTPException, Depends, status, Query
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+# -*- coding: utf-8 -*-
+"""
+backend/main.py
+---------------
+Точка входа FastAPI-приложения Absolute Cinema.
+- Раздаёт HTML/CSS/JS и картинки
+- REST API: фильмы, регистрация/вход, JWT, избранное, смена пароля, OMDb-прокси
+Запуск из корня проекта:
+  uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000
+"""
 
+# --- Импорты FastAPI и инфраструктуры ---
+from fastapi import FastAPI, Form, HTTPException, Depends, status, Query  # маршруты, формы, ошибки, зависимости
+from fastapi.middleware.cors import CORSMiddleware  # разрет запросов с других origin (на всякий случай)
+from fastapi.staticfiles import StaticFiles  # раздача папки images/
+from fastapi.responses import FileResponse  # отдать один HTML/CSS/JS файл
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials  # заголовок Authorization: Bearer
+
+# Наша БД
 from backend.database import get_db, init_db
-from passlib.context import CryptContext
-from jose import JWTError, jwt
+
+# Пароли
+from passlib.context import CryptContext  # bcrypt через passlib
+
+# JWT
+from jose import JWTError, jwt  # encode/decode токенов
+
+# Время жизни токена
 from datetime import datetime, timedelta, timezone
-import os
-import sqlite3
-from typing import Optional
+
+# Система и типы
+import os  # env и пути
+import sqlite3  # IntegrityError при дубликатах
+from typing import Optional  # необязательные query-параметры
+
+# Секреты из .env
 from dotenv import load_dotenv
+
+# HTTP-клиент к OMDb
 import httpx
 
-_BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
-load_dotenv(os.path.join(_BACKEND_DIR, ".env"))
+# ---------------------------------------------------------------------------
+# Загрузка переменных окружения из backend/.env (рядом с этим файлом)
+# ---------------------------------------------------------------------------
+_BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))  # каталог backend/
+load_dotenv(os.path.join(_BACKEND_DIR, ".env"))  # читаем SECRET_KEY, OMDB_*, YANDEX_*
 
+# SECRET_KEY обязателен: без него JWT нельзя безопасно подписывать
 SECRET_KEY = os.getenv("SECRET_KEY")
 if not SECRET_KEY:
+    # Падаем при старте, а не с «тихим» дефолтом из кода (требование безопасности)
     raise RuntimeError(
         "SECRET_KEY не задан в окружении. "
         "Создайте backend/.env и укажите SECRET_KEY=... "
         "(см. backend/.env.example). Приложение не стартует без ключа."
     )
 
-ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24
+ALGORITHM = "HS256"  # алгоритм подписи JWT
+ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24  # 24 часа жизни access-токена
 
+# Схема: ждать заголовок Authorization: Bearer <token> (auto_error=False — сами отдаём 401)
 security = HTTPBearer(auto_error=False)
 
+# Экземпляр приложения
 app = FastAPI()
 
+# CORS: разрешаем любые origin (учебный проект; в проде список сужают)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -40,37 +73,49 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Контекст хеширования паролей (bcrypt)
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
+# Создать таблицы и сиды при старте модуля
 init_db()
 
 
 def create_access_token(data: dict, expires_delta: timedelta | None = None) -> str:
-    to_encode = data.copy()
+    """Собрать JWT: копия data + поле exp, подпись SECRET_KEY."""
+    to_encode = data.copy()  # не портим исходный dict
+    # Момент истечения (UTC)
     expire = datetime.now(timezone.utc) + (
         expires_delta or timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     )
-    to_encode.update({"exp": expire})
+    to_encode.update({"exp": expire})  # стандартное claim JWT
+    # Вернуть компактную строку токена
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
 
 def get_current_user(credentials: HTTPAuthorizationCredentials | None = Depends(security)):
+    """
+    Зависимость FastAPI: достать пользователя из Bearer-токена.
+    Проверяет подпись, exp и token_version (tv) против БД.
+    """
     if credentials is None:
+        # Нет заголовка Authorization
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Требуется авторизация",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    token = credentials.credentials
+    token = credentials.credentials  # сама строка JWT
     try:
+        # Декодируем и проверяем подпись + exp
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        user_id: int | None = payload.get("sub")
+        user_id: int | None = payload.get("sub")  # id пользователя (строкой в JWT)
         name: str | None = payload.get("name")
-        token_version: int = int(payload.get("tv", 0))
+        token_version: int = int(payload.get("tv", 0))  # версия из токена
         if user_id is None:
             raise HTTPException(status_code=401, detail="Неверный токен")
 
+        # Сверяем с БД: пользователь существует и tv совпадает
         conn = get_db()
         cursor = conn.cursor()
         cursor.execute(
@@ -82,6 +127,7 @@ def get_current_user(credentials: HTTPAuthorizationCredentials | None = Depends(
 
         if not row:
             raise HTTPException(status_code=401, detail="Пользователь не найден")
+        # После смены пароля token_version в БД больше — старый JWT отвергаем
         if int(row["token_version"] or 0) != token_version:
             raise HTTPException(
                 status_code=401,
@@ -90,6 +136,7 @@ def get_current_user(credentials: HTTPAuthorizationCredentials | None = Depends(
 
         return {"id": int(row["id"]), "name": row["name"]}
     except JWTError:
+        # Подпись неверна, токен битый или истёк exp
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Токен недействителен или истёк",
@@ -98,10 +145,12 @@ def get_current_user(credentials: HTTPAuthorizationCredentials | None = Depends(
 
 
 def normalize_email(email: str) -> str:
+    """Обрезать пробелы и привести email к нижнему регистру (единый вид в БД)."""
     return (email or "").strip().lower()
 
 
 def validate_password(password: str) -> None:
+    """Пароль короче 6 символов — 400 (требование по ТЗ)."""
     if not password or len(password) < 6:
         raise HTTPException(
             status_code=400,
@@ -109,18 +158,22 @@ def validate_password(password: str) -> None:
         )
 
 
+# Корень репозитория (на уровень выше backend/) — отсюда отдаём HTML/CSS/JS
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+# Статика: /images/... → папка images/ в корне проекта
 app.mount("/images", StaticFiles(directory=os.path.join(BASE_DIR, "images")), name="images")
 
 
 @app.api_route("/", methods=["GET", "HEAD"])
 def read_index():
+    """Главная страница сайта."""
     return FileResponse(os.path.join(BASE_DIR, "index.html"))
 
 
 @app.api_route("/{page}.html", methods=["GET", "HEAD"])
 def read_page(page: str):
+    """Любая страница вида /catalog.html, /login.html и т.д."""
     file_path = os.path.join(BASE_DIR, f"{page}.html")
     if os.path.exists(file_path):
         return FileResponse(file_path)
@@ -129,26 +182,31 @@ def read_page(page: str):
 
 @app.api_route("/style.css", methods=["GET", "HEAD"])
 def read_css():
+    """Общий файл стилей."""
     return FileResponse(os.path.join(BASE_DIR, "style.css"))
 
 
 @app.api_route("/api.js", methods=["GET", "HEAD"])
 def read_apijs():
+    """Общий фронтовый скрипт (JWT, шапка, избранное, формы)."""
     return FileResponse(os.path.join(BASE_DIR, "api.js"))
 
 
 @app.api_route("/movie.js", methods=["GET", "HEAD"])
 def read_moviejs():
+    """Скрипт страницы фильма (рейтинг OMDb)."""
     return FileResponse(os.path.join(BASE_DIR, "movie.js"))
 
 
 @app.api_route("/catalog.js", methods=["GET", "HEAD"])
 def read_catalogjs():
+    """Скрипт каталога (фильтры, URL, пагинация)."""
     return FileResponse(os.path.join(BASE_DIR, "catalog.js"))
 
 
 @app.get("/api/config")
 def get_public_config():
+    """Публичные настройки для фронта (ключ карт без секретов в HTML)."""
     return {
         "yandex_maps_api_key": os.getenv("YANDEX_MAPS_API_KEY", ""),
     }
@@ -156,22 +214,24 @@ def get_public_config():
 
 @app.get("/api/movies")
 def get_movies(
-    search: Optional[str] = Query(None),
-    genre: Optional[str] = Query(None),
-    year_from: Optional[int] = None,
-    year_to: Optional[int] = None,
-    rating_from: Optional[float] = None,
-    rating_to: Optional[float] = None,
-    sort: Optional[str] = Query("default"),
-    page: int = Query(1, ge=1),
-    per_page: int = Query(12, ge=1, le=100),
+    search: Optional[str] = Query(None),       # поиск по title / title_en / description
+    genre: Optional[str] = Query(None),        # жанры через запятую
+    year_from: Optional[int] = None,           # год от
+    year_to: Optional[int] = None,             # год до
+    rating_from: Optional[float] = None,       # рейтинг от
+    rating_to: Optional[float] = None,         # рейтинг до
+    sort: Optional[str] = Query("default"),    # default | rating-desc | ...
+    page: int = Query(1, ge=1),                # номер страницы пагинации
+    per_page: int = Query(12, ge=1, le=100),   # размер страницы
 ):
+    """Список фильмов с фильтрами, сортировкой и серверной пагинацией."""
     conn = get_db()
     cursor = conn.cursor()
 
-    where = []
-    params: list = []
+    where = []   # куски SQL после WHERE
+    params: list = []  # значения для плейсхолдеров ?
 
+    # Поиск без учёта регистра по трём полям
     if search:
         q = f"%{search.strip().lower()}%"
         where.append(
@@ -180,6 +240,7 @@ def get_movies(
         )
         params.extend([q, q, q])
 
+    # Несколько жанров: genre=comedy,drama
     if genre:
         genres = [g.strip() for g in genre.split(",") if g.strip()]
         if genres:
@@ -202,6 +263,7 @@ def get_movies(
 
     where_sql = (" WHERE " + " AND ".join(where)) if where else ""
 
+    # Сортировка; default = исходный порядок по id (важно для кнопки «Сброс»)
     order_map = {
         "rating-desc": "rating DESC, id ASC",
         "rating-asc": "rating ASC, id ASC",
@@ -211,10 +273,11 @@ def get_movies(
     }
     order_sql = order_map.get(sort or "default", "id ASC")
 
+    # Сколько всего строк подходит под фильтр (для pages)
     cursor.execute(f"SELECT COUNT(*) FROM movies{where_sql}", params)
     total = cursor.fetchone()[0]
 
-    offset = (page - 1) * per_page
+    offset = (page - 1) * per_page  # сдвиг для LIMIT/OFFSET
     cursor.execute(
         f"SELECT * FROM movies{where_sql} ORDER BY {order_sql} LIMIT ? OFFSET ?",
         params + [per_page, offset],
@@ -234,6 +297,7 @@ def get_movies(
 
 @app.get("/api/movies/{movie_id}")
 def get_movie(movie_id: int):
+    """Один фильм по числовому id (страница movie.html?id=...)."""
     conn = get_db()
     cursor = conn.cursor()
     cursor.execute("SELECT * FROM movies WHERE id = ?", (movie_id,))
@@ -246,6 +310,10 @@ def get_movie(movie_id: int):
 
 @app.get("/api/omdb-rating")
 async def omdb_rating(title: str = Query(..., min_length=1)):
+    """
+    Прокси к OMDb: ключ только на сервере (не светим во фронте).
+    Фронт передаёт английское/любое название из title_en || title.
+    """
     api_key = os.getenv("OMDB_API_KEY")
     if not api_key:
         raise HTTPException(status_code=503, detail="OMDb не настроен")
@@ -261,6 +329,7 @@ async def omdb_rating(title: str = Query(..., min_length=1)):
         raise HTTPException(status_code=502, detail="Не удалось обратиться к OMDb")
 
     if data.get("Response") == "False":
+        # Фильм в OMDb не найден — фронт покажет рейтинг из нашей БД
         return {"found": False, "imdbRating": None, "imdbVotes": None}
 
     return {
@@ -272,6 +341,7 @@ async def omdb_rating(title: str = Query(..., min_length=1)):
 
 @app.post("/api/register")
 def register(name: str = Form(...), email: str = Form(...), password: str = Form(...)):
+    """Регистрация: нормализуем email, проверяем пароль, пишем bcrypt-хеш."""
     email = normalize_email(email)
     name = (name or "").strip()
     if len(name) < 2:
@@ -286,7 +356,7 @@ def register(name: str = Form(...), email: str = Form(...), password: str = Form
         conn.close()
         raise HTTPException(status_code=400, detail="Пользователь с таким email уже существует")
 
-    password_hash = pwd_context.hash(password)
+    password_hash = pwd_context.hash(password)  # необратимый хеш
 
     try:
         cursor.execute(
@@ -307,6 +377,7 @@ def register(name: str = Form(...), email: str = Form(...), password: str = Form
 
 @app.post("/api/login")
 def login(email: str = Form(...), password: str = Form(...)):
+    """Вход: проверка хеша и выдача JWT с текущим token_version."""
     email = normalize_email(email)
     validate_password(password)
 
@@ -348,6 +419,10 @@ def change_password(
     new_password: str = Form(...),
     current_user: dict = Depends(get_current_user),
 ):
+    """
+    Смена пароля: проверка текущего, новый хеш, token_version += 1,
+    новый JWT (старые сессии перестают приниматься).
+    """
     validate_password(new_password)
 
     conn = get_db()
@@ -366,7 +441,7 @@ def change_password(
         raise HTTPException(status_code=400, detail="Неверный текущий пароль")
 
     new_hash = pwd_context.hash(new_password)
-    new_version = int(row["token_version"] or 0) + 1
+    new_version = int(row["token_version"] or 0) + 1  # инвалидация старых JWT
     cursor.execute(
         "UPDATE users SET password_hash = ?, token_version = ? WHERE id = ?",
         (new_hash, new_version, current_user["id"]),
@@ -390,6 +465,7 @@ def change_password(
 
 @app.get("/api/me")
 def get_me(current_user: dict = Depends(get_current_user)):
+    """Текущий пользователь по валидному JWT (проверка «я ещё залогинен»)."""
     return {"id": current_user["id"], "name": current_user["name"]}
 
 
@@ -398,6 +474,7 @@ def add_to_favorites(
     movie_id: int = Form(...),
     current_user: dict = Depends(get_current_user),
 ):
+    """Добавить фильм в избранное текущего пользователя."""
     user_id = current_user["id"]
     conn = get_db()
     cursor = conn.cursor()
@@ -409,6 +486,7 @@ def add_to_favorites(
         conn.commit()
         return {"message": "Фильм добавлен в избранное!"}
     except sqlite3.IntegrityError:
+        # Уже есть пара (user_id, movie_id)
         return {"message": "Фильм уже в избранном"}
     except Exception:
         raise HTTPException(status_code=500, detail="Ошибка базы данных")
@@ -418,6 +496,7 @@ def add_to_favorites(
 
 @app.get("/api/favorites")
 def get_favorites(current_user: dict = Depends(get_current_user)):
+    """Список фильмов из избранного с полями из movies."""
     user_id = current_user["id"]
     conn = get_db()
     cursor = conn.cursor()
@@ -440,6 +519,7 @@ def remove_from_favorites(
     movie_id: int,
     current_user: dict = Depends(get_current_user),
 ):
+    """Убрать фильм из избранного (?movie_id=)."""
     user_id = current_user["id"]
     conn = get_db()
     cursor = conn.cursor()
