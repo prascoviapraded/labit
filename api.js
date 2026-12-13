@@ -285,7 +285,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     return;
   }
   # Внутренняя функция повторной загрузки списка. Она также используется после удаления
-  # последней карточки, чтобы показать сообщение о пустом списке.
+  // последней карточки, чтобы показать сообщение о пустом списке.
   async function loadFavorites() {
     try {
       const response = await fetch('/api/favorites', { headers: getAuthHeaders() });
