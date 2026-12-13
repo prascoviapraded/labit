@@ -1,4 +1,8 @@
 <!DOCTYPE html>
+<!--
+  favorites.html — «Мои списки»
+  Список избранного грузит api.js с GET /api/favorites; удаление — DELETE.
+-->
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
@@ -9,6 +13,7 @@
 </head>
 <body>
 
+    <!-- Шапка -->
     <header class="header">
         <div class="container header-container">
             <a href="index.html" class="logotype">
@@ -20,6 +25,7 @@
                 <a href="catalog.html">Каталог</a>
                 <a href="favorites.html">Мои списки</a>
             </nav>
+            <!-- api.js: меню аккаунта или Войти -->
             <div class="header-actions" id="header-actions"></div>
         </div>
     </header>
@@ -28,6 +34,7 @@
         <h1>Избранное</h1>
         <p>Здесь хранятся фильмы, которые вы добавили в список «Посмотреть позже».</p>
 
+        <!-- Карточки рисует api.js -->
         <div class="movie-grid" id="favorites-grid" style="margin-top: 20px;">
             <p id="loading-text">Загрузка ваших фильмов...</p>
         </div>

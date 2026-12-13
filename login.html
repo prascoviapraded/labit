@@ -1,4 +1,10 @@
 <!DOCTYPE html>
+<!--
+  login.html
+  Вход: email + пароль → JWT в localStorage.
+  Стили: style.css | логика: api.js
+  Страницы отдаёт FastAPI (uvicorn), не открывать как file://
+-->
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
@@ -9,21 +15,25 @@
 </head>
 <body>
 
+    <!-- Шапка: логотип, навигация, #header-actions наполняет api.js -->
     <header class="header">
         <div class="container header-container">
             <a href="index.html" class="logotype">
                 <img src="images/logo.jpg" alt="Логотип">
                 <div class="logo">ABSOLUTE CINEMA</div>
             </a>
+            <!-- Главное меню сайта -->
             <nav class="nav">
                 <a href="index.html">Главная</a>
                 <a href="catalog.html">Каталог</a>
                 <a href="favorites.html">Мои списки</a>
             </nav>
+            <!-- #header-actions: api.js вставит «Аккаунт» или Войти/Регистрация -->
             <div class="header-actions" id="header-actions"></div>
         </div>
     </header>
 
+    <!-- Основное содержимое: форма входа -->
     <main class="main-content">
         <div class="auth-container">
             <div class="auth-box">
@@ -52,6 +62,7 @@
         </div>
     </main>
 
+    <!-- Подвал -->
     <footer class="footer">
         <div class="container footer-container">
             <div class="footer-col footer-logo">
@@ -70,6 +81,7 @@
             </div>
         </div>
     </footer>
+    <!-- Общий JS: сессия, шапка, формы -->
     <script src="api.js"></script>
 </body>
 </html>
