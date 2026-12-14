@@ -78,3 +78,13 @@ uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000
 Браузер загружает HTML, CSS и JavaScript с FastAPI. Скрипты отправляют запросы
 к маршрутам /api/*. Сервер обрабатывает запросы, обращается к SQLite и возвращает JSON.
 Для рейтинга фильм может дополнительно запрашиваться у внешнего сервиса OMDb.
+
+
+# ключ OMDb 
+OMDB_API_KEY=dd7e6915
+
+#  ключ Яндекс.Карт
+YANDEX_MAPS_API_KEY=22ab965d-6634-4261-8c61-6e4ae7ab25ae
+
+# путь к SQLite
+# DATABASE_URL=movies.db
